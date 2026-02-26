@@ -1,0 +1,169 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-ticket-perforated"></i> Gestion des tickets d'aide</h1>
+
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Filtres -->
+    <div class="bg-white rounded-lg shadow p-4 mb-6 flex gap-2 flex-wrap">
+        <button onclick="filterTickets('tous')" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300" id="filter-tous">Tous</button>
+        <button onclick="filterTickets('ouvert')" class="px-4 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800" id="filter-ouvert"><i class="bi bi-circle-fill text-blue-500"></i> Ouverts</button>
+        <button onclick="filterTickets('en_cours')" class="px-4 py-2 rounded-lg bg-yellow-100 hover:bg-yellow-200 text-yellow-800" id="filter-en_cours"><i class="bi bi-hourglass-split"></i> En cours</button>
+        <button onclick="filterTickets('resolu')" class="px-4 py-2 rounded-lg bg-green-100 hover:bg-green-200 text-green-800" id="filter-resolu"><i class="bi bi-check-circle-fill"></i> Résolus</button>
+        <button onclick="filterTickets('ferme')" class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800" id="filter-ferme"><i class="bi bi-lock-fill"></i> Fermés</button>
+    </div>
+
+    <!-- Liste des tickets -->
+    <div class="space-y-4">
+        <% if (tickets && tickets.length > 0) { %>
+            <% tickets.forEach(ticket => { %>
+                <div class="bg-white rounded-lg shadow ticket-item" data-statut="<%= ticket.statut %>">
+                    <div class="border rounded-lg overflow-hidden <%= ticket.statut === 'ouvert' ? 'border-blue-300' : ticket.statut === 'en_cours' ? 'border-yellow-300' : ticket.statut === 'resolu' ? 'border-green-300' : 'border-gray-300' %>">
+                        <!-- En-tête du ticket -->
+                        <div class="<%= ticket.statut === 'ouvert' ? 'bg-blue-50' : ticket.statut === 'en_cours' ? 'bg-yellow-50' : ticket.statut === 'resolu' ? 'bg-green-50' : 'bg-gray-50' %> p-4 border-b">
+                            <div class="flex justify-between items-start">
+                                <div class="flex-1">
+                                    <h3 class="font-bold text-xl text-gray-800"><%= ticket.sujet %></h3>
+                                    <p class="text-sm text-gray-600 mt-1"><%= ticket.description %></p>
+                                    <div class="text-sm text-gray-500 mt-2">
+                                        <span class="mr-4"><i class="bi bi-person"></i> <%= ticket.stagiaire.prenom %> <%= ticket.stagiaire.nom %></span>
+                                        <span class="mr-4"><i class="bi bi-envelope"></i> <%= ticket.stagiaire.email %></span>
+                                        <span><i class="bi bi-calendar"></i> <%= new Date(ticket.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></span>
+                                    </div>
+                                </div>
+                                <div class="ml-4 flex gap-2 flex-wrap items-start">
+                                    <% if (ticket.statut === 'ouvert') { %>
+                                        <span class="px-3 py-1 text-xs rounded-full bg-blue-200 text-blue-800"><i class="bi bi-circle-fill text-blue-500"></i> Ouvert</span>
+                                    <% } else if (ticket.statut === 'en_cours') { %>
+                                        <span class="px-3 py-1 text-xs rounded-full bg-yellow-200 text-yellow-800"><i class="bi bi-hourglass-split"></i> En cours</span>
+                                    <% } else if (ticket.statut === 'resolu') { %>
+                                        <span class="px-3 py-1 text-xs rounded-full bg-green-200 text-green-800"><i class="bi bi-check-circle-fill"></i> Résolu</span>
+                                    <% } else { %>
+                                        <span class="px-3 py-1 text-xs rounded-full bg-gray-200 text-gray-800"><i class="bi bi-lock-fill"></i> Fermé</span>
+                                    <% } %>
+                                    <span class="px-2 py-1 text-xs rounded <%= ticket.priorite === 'urgente' ? 'bg-red-200 text-red-800' : ticket.priorite === 'haute' ? 'bg-orange-200 text-orange-800' : ticket.priorite === 'basse' ? 'bg-green-200 text-green-800' : 'bg-yellow-100 text-yellow-800' %>">
+                                        <%- ticket.priorite === 'urgente' ? '<i class="bi bi-circle-fill text-red-500"></i> Urgente' : ticket.priorite === 'haute' ? '<i class="bi bi-circle-fill text-orange-500"></i> Haute' : ticket.priorite === 'basse' ? '<i class="bi bi-circle-fill text-green-500"></i> Basse' : '<i class="bi bi-circle-fill text-yellow-500"></i> Normale' %>
+                                    </span>
+                                    <button onclick="confirmDelete('<%= ticket.id %>', '<%= ticket.sujet %>')"
+                                            class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Historique des messages (chat) -->
+                        <div class="bg-white p-4 max-h-96 overflow-y-auto" style="background: linear-gradient(to bottom, #f9fafb, #ffffff);">
+                            <% if (ticket.messages && ticket.messages.length > 0) { %>
+                                <div class="space-y-3">
+                                    <% ticket.messages.forEach(msg => { %>
+                                        <% const isAdmin = msg.auteur.role === 'admin'; %>
+                                        <div class="flex <%= isAdmin ? 'justify-end' : 'justify-start' %>">
+                                            <div class="<%= isAdmin ? 'bg-green-100 border-green-300' : 'bg-blue-100 border-blue-300' %> border rounded-lg p-3 max-w-[80%]">
+                                                <div class="flex items-center gap-2 mb-1">
+                                                    <span class="text-xs font-semibold <%= isAdmin ? 'text-green-800' : 'text-blue-800' %>">
+                                                        <%- isAdmin ? '<i class="bi bi-person-badge"></i> Vous (Admin)' : '<i class="bi bi-person"></i> ' + msg.auteur.prenom + ' ' + msg.auteur.nom %>
+                                                    </span>
+                                                    <span class="text-xs text-gray-500">
+                                                        <%= new Date(msg.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) %>
+                                                    </span>
+                                                </div>
+                                                <p class="text-sm text-gray-700 whitespace-pre-wrap"><%= msg.message %></p>
+                                            </div>
+                                        </div>
+                                    <% }); %>
+                                </div>
+                            <% } else { %>
+                                <p class="text-gray-400 text-center text-sm italic">Aucun message pour le moment</p>
+                            <% } %>
+                        </div>
+
+                        <!-- Formulaire de réponse -->
+                        <% if (ticket.statut !== 'ferme') { %>
+                            <div class="bg-gray-50 p-4 border-t">
+                                <form action="/admin/tickets/<%= ticket.id %>/message" method="POST">
+                                    <div class="mb-3">
+                                        <select name="statut" class="w-full px-3 py-2 border rounded-lg text-sm">
+                                            <option value="ouvert" <%= ticket.statut === 'ouvert' ? 'selected' : '' %>>Ouvert</option>
+                                            <option value="en_cours" <%= ticket.statut === 'en_cours' ? 'selected' : '' %>>En cours</option>
+                                            <option value="resolu" <%= ticket.statut === 'resolu' ? 'selected' : '' %>>Résolu</option>
+                                            <option value="ferme" <%= ticket.statut === 'ferme' ? 'selected' : '' %>>Fermé</option>
+                                        </select>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <textarea name="message"
+                                               placeholder="Écrivez votre réponse..."
+                                               rows="2"
+                                               class="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                                        <button type="submit"
+                                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">
+                                            Envoyer
+                                        </button>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-2"><i class="bi bi-lightbulb"></i> Le stagiaire recevra un email de notification</p>
+                                </form>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            <% }); %>
+        <% } else { %>
+            <div class="bg-white rounded-lg shadow p-8 text-center">
+                <p class="text-gray-600">Aucun ticket pour le moment</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<script>
+function confirmDelete(id, sujet) {
+    if (confirm(`Êtes-vous sûr de vouloir supprimer le ticket "${sujet}" ?`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/tickets/${id}/delete`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function filterTickets(statut) {
+    const tickets = document.querySelectorAll('.ticket-item');
+    const filters = document.querySelectorAll('[id^="filter-"]');
+
+    // Reset all filter buttons
+    filters.forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-blue-500');
+    });
+
+    // Highlight active filter
+    document.getElementById('filter-' + statut).classList.add('ring-2', 'ring-blue-500');
+
+    tickets.forEach(ticket => {
+        if (statut === 'tous') {
+            ticket.style.display = '';
+        } else {
+            if (ticket.dataset.statut === statut) {
+                ticket.style.display = '';
+            } else {
+                ticket.style.display = 'none';
+            }
+        }
+    });
+}
+
+// Activer le filtre "tous" par défaut
+document.getElementById('filter-tous').classList.add('ring-2', 'ring-blue-500');
+</script>
+
+<%- include('../partials/footer') %>

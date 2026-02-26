@@ -1,0 +1,604 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Bonjour <%= user.prenom %> !</h1>
+        <p class="text-gray-600 mt-2">Gerez vos formations et stagiaires</p>
+    </div>
+
+    <!-- Acces rapide -->
+    <div class="mb-10">
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <a href="/formateur/stagiaires" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #3885C6;">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Stagiaires</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+            <a href="/formateur/evaluations" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #059669;">
+                        <i class="bi bi-clipboard2-check-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Evaluations</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+            <a href="/formateur/presence" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #E5A82D;">
+                        <i class="bi bi-pen-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Presence</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+            <a href="/formateur/calendrier" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #7c3aed;">
+                        <i class="bi bi-calendar3"></i>
+                    </div>
+                    <span class="qa-card-label">Calendrier</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+            <a href="/formateur/supports" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #e11d48;">
+                        <i class="bi bi-folder-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Supports</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+            <a href="/formateur/absences" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #64748b;">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <span class="qa-card-label">Absences</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <style>
+        .qa-card {
+            display: block;
+            text-decoration: none;
+        }
+        .qa-card-inner {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem 1rem;
+            border-radius: 0.75rem;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            overflow: hidden;
+            transition: all 0.2s ease;
+            min-height: 120px;
+        }
+        .qa-card:hover .qa-card-inner {
+            border-color: #d1d5db;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            transform: translateY(-2px);
+        }
+        .qa-card-icon {
+            font-size: 1.75rem;
+            margin-bottom: 0.75rem;
+            transition: transform 0.2s ease;
+        }
+        .qa-card:hover .qa-card-icon {
+            transform: scale(1.1);
+        }
+        .qa-card-label {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: #4b5563;
+            text-align: center;
+            letter-spacing: 0.01em;
+            transition: color 0.2s ease;
+        }
+        .qa-card:hover .qa-card-label {
+            color: #111827;
+        }
+        .qa-card-arrow {
+            position: absolute;
+            top: 0.625rem;
+            right: 0.625rem;
+            font-size: 1.125rem;
+            color: #d1d5db;
+            transition: all 0.2s ease;
+            opacity: 0;
+            transform: translateX(-4px);
+        }
+        .qa-card:hover .qa-card-arrow {
+            opacity: 1;
+            transform: translateX(0);
+            color: #6b7280;
+        }
+        @media (max-width: 768px) {
+            .qa-card-inner {
+                min-height: 100px;
+                padding: 1.25rem 0.75rem;
+            }
+            .qa-card-icon { font-size: 1.5rem; }
+            .qa-card-label { font-size: 0.75rem; }
+            .qa-card-arrow { display: none; }
+        }
+
+        /* Modal heures */
+        .heures-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        .heures-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .heures-modal {
+            background: #fff;
+            border-radius: 0.75rem;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.15);
+            width: 420px;
+            max-width: 95vw;
+            transform: translateY(12px) scale(0.98);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .heures-overlay.open .heures-modal {
+            transform: translateY(0) scale(1);
+        }
+        .modal-btn {
+            padding: 0.625rem 1.5rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1.5px solid transparent;
+        }
+        .modal-btn-primary {
+            background: #111827;
+            color: #fff;
+            border-color: #111827;
+        }
+        .modal-btn-primary:hover { background: #000; }
+        .modal-btn-ghost {
+            background: transparent;
+            color: #6b7280;
+            border-color: #e5e7eb;
+        }
+        .modal-btn-ghost:hover { border-color: #d1d5db; color: #374151; }
+        .modal-btn-add {
+            background: #059669;
+            color: #fff;
+            border-color: #059669;
+        }
+        .modal-btn-add:hover { background: #047857; }
+        .modal-btn-remove {
+            background: #dc2626;
+            color: #fff;
+            border-color: #dc2626;
+        }
+        .modal-btn-remove:hover { background: #b91c1c; }
+    </style>
+
+    <%
+        const joursFr = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+        const moisFr = ['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+        const nowDate = new Date();
+        const dateStrFr = joursFr[nowDate.getDay()] + ' ' + nowDate.getDate() + ' ' + moisFr[nowDate.getMonth()] + ' ' + nowDate.getFullYear();
+    %>
+
+    <div class="mb-8">
+        <% if (inscriptions && inscriptions.length > 0) { %>
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2"><i class="bi bi-book"></i> Mes formations en cours</h2>
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-full">
+                    <i class="bi bi-calendar3"></i> <%= dateStrFr %>
+                </span>
+            </div>
+
+            <div class="flex flex-col gap-6">
+                <% inscriptions.forEach(function(inscription) {
+                    const heuresTotal = inscription.heures_effectuees || 0;
+                    const heuresParJour = inscription.formation.heures_par_jour || 7;
+                    const joursEffectues = inscription.jours_effectues || 0;
+                    const moyenneHeuresParJour = joursEffectues > 0 ? heuresTotal / joursEffectues : 0;
+                    const hMoyenne = Math.floor(moyenneHeuresParJour);
+                    const mMoyenne = Math.round((moyenneHeuresParJour - hMoyenne) * 60);
+                    const hTotal = Math.floor(heuresTotal);
+                    const mTotal = Math.round((heuresTotal - hTotal) * 60);
+                    const heuresPct = Math.min(Math.round((moyenneHeuresParJour / heuresParJour) * 100), 100);
+                    var qi = (qualiopiMap || {})[inscription.id] || { positionnement: null, entretien: null, satisfaction: false };
+                %>
+                    <div class="bg-white rounded-lg border border-gray-200 overflow-hidden hover:border-gray-300 hover:shadow-md transition-all duration-200">
+                        <!-- Header carte -->
+                        <div class="border-b border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-gray-900 font-bold text-base"><%= inscription.formation.nom %></h3>
+                                <p class="text-xs text-gray-500 mt-0.5">
+                                    <i class="bi bi-person-fill"></i> <%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>
+                                    <% if (inscription.formation.type) { %>
+                                        <span class="text-gray-300 mx-1">|</span>
+                                        <%= inscription.formation.type %>
+                                    <% } %>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <% if (inscription.date_debut) { %>
+                                    <span class="inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2 py-1 rounded-full">
+                                        <i class="bi bi-calendar-range"></i>
+                                        <%= new Date(inscription.date_debut).toLocaleDateString('fr-FR') %>
+                                        <% if (inscription.date_fin) { %>
+                                            - <%= new Date(inscription.date_fin).toLocaleDateString('fr-FR') %>
+                                        <% } %>
+                                    </span>
+                                <% } %>
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2.5 py-1 rounded-full">
+                                    <i class="bi bi-circle-fill text-[6px]"></i> En cours
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="p-5">
+                            <!-- Progression heures -->
+                            <div class="mb-4">
+                                <div class="flex justify-between items-center mb-1.5">
+                                    <span class="text-gray-500 text-xs">Progression heures/jour</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-semibold text-xs text-gray-700"><%= heuresPct %>%</span>
+                                        <div class="flex gap-1">
+                                            <% if (heuresTotal > 0) { %>
+                                                <button onclick="openHeuresModal('<%= inscription.id %>', <%= heuresTotal %>, <%= inscription.formation.duree_heures %>, 'remove')"
+                                                        class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 hover:border-red-400 hover:bg-red-50 text-gray-500 hover:text-red-600 transition-all text-xs"
+                                                        title="Retirer des heures">
+                                                    <i class="bi bi-dash"></i>
+                                                </button>
+                                            <% } %>
+                                            <% if (heuresTotal < inscription.formation.duree_heures) { %>
+                                                <button onclick="openHeuresModal('<%= inscription.id %>', <%= heuresTotal %>, <%= inscription.formation.duree_heures %>, 'add')"
+                                                        class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 hover:border-green-400 hover:bg-green-50 text-gray-500 hover:text-green-600 transition-all text-xs"
+                                                        title="Ajouter des heures">
+                                                    <i class="bi bi-plus"></i>
+                                                </button>
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="w-full bg-gray-100 rounded-full h-1.5 mb-2">
+                                    <div class="bg-gray-800 h-1.5 rounded-full transition-all duration-300" style="width: <%= heuresPct %>%"></div>
+                                </div>
+                                <p class="text-xs text-gray-500 mb-0.5">
+                                    <span class="font-medium text-gray-600">Moyenne:</span> <%= hMoyenne %>h<%= mMoyenne > 0 ? ' ' + mMoyenne + 'min' : '' %> / <%= heuresParJour %>h par jour
+                                </p>
+                                <p class="text-xs text-gray-400">
+                                    <span class="font-medium text-gray-500">Total:</span> <%= hTotal %>h<%= mTotal > 0 ? ' ' + mTotal + 'min' : '' %> / <%= inscription.formation.duree_heures %>h
+                                </p>
+                            </div>
+
+                            <!-- Jours de formation -->
+                            <% if (inscription.nombre_jours && inscription.nombre_jours > 0) { %>
+                                <div class="mb-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="text-xs text-gray-600 font-medium">
+                                            <i class="bi bi-calendar-check"></i> Jours de formation
+                                        </span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-bold text-gray-800">
+                                                <%= joursEffectues %> / <%= inscription.nombre_jours %> jours
+                                            </span>
+                                            <div class="flex gap-1">
+                                                <% if (joursEffectues > 0) { %>
+                                                    <button onclick="updateJours('<%= inscription.id %>', <%= joursEffectues - 1 %>)"
+                                                            class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 hover:border-red-400 hover:bg-red-50 text-gray-500 hover:text-red-600 transition-all text-xs"
+                                                            title="Retirer un jour">
+                                                        <i class="bi bi-dash"></i>
+                                                    </button>
+                                                <% } %>
+                                                <% if (joursEffectues < inscription.nombre_jours) { %>
+                                                    <button onclick="updateJours('<%= inscription.id %>', <%= joursEffectues + 1 %>)"
+                                                            class="w-6 h-6 flex items-center justify-center rounded border border-gray-300 hover:border-green-400 hover:bg-green-50 text-gray-500 hover:text-green-600 transition-all text-xs"
+                                                            title="Ajouter un jour">
+                                                        <i class="bi bi-plus"></i>
+                                                    </button>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-1.5">
+                                        <div class="bg-gray-700 h-1.5 rounded-full transition-all duration-300"
+                                             style="width: <%= Math.min(Math.round((joursEffectues / inscription.nombre_jours) * 100), 100) %>%"></div>
+                                    </div>
+                                    <% if (joursEffectues >= inscription.nombre_jours) { %>
+                                        <p class="text-xs text-gray-700 mt-1.5 font-semibold">
+                                            <i class="bi bi-check-circle-fill"></i> Formation completee
+                                        </p>
+                                    <% } else { %>
+                                        <p class="text-xs text-gray-500 mt-1.5">
+                                            Encore <%= inscription.nombre_jours - joursEffectues %> jour<%= (inscription.nombre_jours - joursEffectues) > 1 ? 's' : '' %> a valider
+                                        </p>
+                                    <% } %>
+                                </div>
+                            <% } %>
+
+                            <!-- Qualiopi badges -->
+                            <div class="flex flex-wrap gap-1.5 mb-4">
+                                <% if (qi.positionnement === 'complete') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-green-50 text-green-700 border border-green-200"><i class="bi bi-check-circle-fill"></i> Positionnement</span>
+                                <% } else if (qi.positionnement === 'en_cours') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200"><i class="bi bi-clock"></i> Positionnement</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-gray-50 text-gray-400 border border-gray-200">Positionnement</span>
+                                <% } %>
+                                <% if (qi.entretien === 'signe') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-green-50 text-green-700 border border-green-200"><i class="bi bi-check-circle-fill"></i> Entretien</span>
+                                <% } else if (qi.entretien === 'brouillon') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200"><i class="bi bi-clock"></i> Entretien</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-gray-50 text-gray-400 border border-gray-200">Entretien</span>
+                                <% } %>
+                                <% if (qi.satisfaction) { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-green-50 text-green-700 border border-green-200"><i class="bi bi-check-circle-fill"></i> Satisfaction</span>
+                                <% } %>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="flex flex-col gap-2 pt-4 border-t border-gray-100">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <a href="/formateur/positionnement/<%= inscription.id %>"
+                                       class="flex items-center justify-center gap-2 text-center border border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-700 text-sm py-2.5 rounded-lg transition-all duration-150 font-medium">
+                                        <i class="bi bi-clipboard2-pulse"></i> Positionnement
+                                    </a>
+                                    <a href="/formateur/entretien/<%= inscription.id %>"
+                                       class="flex items-center justify-center gap-2 text-center border border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-700 text-sm py-2.5 rounded-lg transition-all duration-150 font-medium">
+                                        <i class="bi bi-chat-square-text"></i> Entretien
+                                    </a>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <% if (inscription.lien_meeting) { %>
+                                        <a href="<%= inscription.lien_meeting %>" target="_blank"
+                                           class="flex items-center justify-center gap-2 text-center bg-gray-900 hover:bg-black text-white text-sm py-2.5 rounded-lg transition-colors duration-150 font-medium">
+                                            <i class="bi bi-camera-video"></i> Visio
+                                        </a>
+                                    <% } %>
+                                    <a href="mailto:<%= inscription.stagiaire.email %>"
+                                       class="flex items-center justify-center gap-2 text-center border border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-700 text-sm py-2.5 rounded-lg transition-all duration-150 font-medium <%= inscription.lien_meeting ? '' : 'col-span-2' %>">
+                                        <i class="bi bi-envelope"></i> Contacter <%= inscription.stagiaire.prenom %>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } else { %>
+            <div class="bg-white rounded-lg border border-gray-200 p-8 text-center">
+                <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+                <p class="text-gray-500 text-sm">Aucune formation en cours pour le moment</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<!-- Modal heures -->
+<div class="heures-overlay" id="heuresOverlay">
+    <div class="heures-modal">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div>
+                <h3 class="font-bold text-gray-900 text-base" id="modalTitle">Modifier les heures</h3>
+                <p class="text-xs text-gray-400 mt-0.5" id="modalSub"></p>
+            </div>
+            <button onclick="closeHeuresModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+        </div>
+        <div class="p-5">
+            <div class="flex items-center gap-4 mb-5 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                <div class="flex-1">
+                    <p class="text-xs text-gray-500 mb-0.5">Heures actuelles</p>
+                    <p class="text-lg font-bold text-gray-800" id="heuresActuelles"></p>
+                </div>
+                <div class="w-px h-10 bg-gray-200"></div>
+                <div class="flex-1">
+                    <p class="text-xs text-gray-500 mb-0.5">Total formation</p>
+                    <p class="text-lg font-bold text-gray-800" id="heuresTotal"></p>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm text-gray-700 font-medium mb-2" id="modalLabel">Nombre d'heures</label>
+                <input type="number"
+                       id="heuresInput"
+                       step="0.5"
+                       min="0.5"
+                       class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-800 focus:border-transparent text-sm"
+                       placeholder="Ex: 2.5">
+                <p class="text-[11px] text-gray-400 mt-1.5">
+                    <i class="bi bi-info-circle"></i> Demi-heures acceptees (ex: 1.5, 2.5)
+                </p>
+            </div>
+
+            <div class="mb-5 bg-gray-50 px-3 py-2 rounded-lg border border-gray-200">
+                <p class="text-xs text-gray-500">
+                    Apres modification :
+                    <span id="nouvellesHeures" class="font-bold text-gray-800 ml-1">0h</span>
+                </p>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+                <button onclick="closeHeuresModal()" class="modal-btn modal-btn-ghost">Annuler</button>
+                <button onclick="confirmUpdateHeures()" id="confirmButton" class="modal-btn modal-btn-primary">
+                    Valider
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentInscriptionId = null;
+let currentHeuresEffectuees = 0;
+let currentHeuresMax = 0;
+let currentAction = 'add';
+
+function openHeuresModal(inscriptionId, heuresEffectuees, heuresMax, action) {
+    currentInscriptionId = inscriptionId;
+    currentHeuresEffectuees = heuresEffectuees;
+    currentHeuresMax = heuresMax;
+    currentAction = action;
+
+    const overlay = document.getElementById('heuresOverlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalSub = document.getElementById('modalSub');
+    const modalLabel = document.getElementById('modalLabel');
+    const heuresInput = document.getElementById('heuresInput');
+    const confirmButton = document.getElementById('confirmButton');
+
+    const h = Math.floor(heuresEffectuees);
+    const m = Math.round((heuresEffectuees - h) * 60);
+    document.getElementById('heuresActuelles').textContent = h + 'h' + (m > 0 ? ' ' + m + 'min' : '');
+    document.getElementById('heuresTotal').textContent = heuresMax + 'h';
+
+    if (action === 'add') {
+        modalTitle.textContent = 'Ajouter des heures';
+        modalSub.textContent = 'Les heures seront ajoutees au total';
+        modalLabel.textContent = "Nombre d'heures a ajouter";
+        confirmButton.className = 'modal-btn modal-btn-add';
+        confirmButton.innerHTML = '<i class="bi bi-plus-lg"></i> Ajouter';
+        heuresInput.max = heuresMax - heuresEffectuees;
+    } else {
+        modalTitle.textContent = 'Retirer des heures';
+        modalSub.textContent = 'Les heures seront retirees du total';
+        modalLabel.textContent = "Nombre d'heures a retirer";
+        confirmButton.className = 'modal-btn modal-btn-remove';
+        confirmButton.innerHTML = '<i class="bi bi-dash-lg"></i> Retirer';
+        heuresInput.max = heuresEffectuees;
+    }
+
+    heuresInput.value = '';
+    updateNouvellesHeures();
+    overlay.classList.add('open');
+    setTimeout(function() { heuresInput.focus(); }, 200);
+}
+
+function closeHeuresModal() {
+    document.getElementById('heuresOverlay').classList.remove('open');
+}
+
+function updateNouvellesHeures() {
+    const input = document.getElementById('heuresInput');
+    const value = parseFloat(input.value) || 0;
+
+    let nouvelles = currentHeuresEffectuees;
+    if (currentAction === 'add') {
+        nouvelles = Math.min(currentHeuresEffectuees + value, currentHeuresMax);
+    } else {
+        nouvelles = Math.max(currentHeuresEffectuees - value, 0);
+    }
+
+    const h = Math.floor(nouvelles);
+    const m = Math.round((nouvelles - h) * 60);
+    document.getElementById('nouvellesHeures').textContent = h + 'h' + (m > 0 ? ' ' + m + 'min' : '');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const heuresInput = document.getElementById('heuresInput');
+    if (heuresInput) {
+        heuresInput.addEventListener('input', updateNouvellesHeures);
+    }
+
+    // Close modal on overlay click
+    const overlay = document.getElementById('heuresOverlay');
+    if (overlay) {
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) closeHeuresModal();
+        });
+    }
+});
+
+// Close on Escape
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeHeuresModal();
+});
+
+async function confirmUpdateHeures() {
+    const input = document.getElementById('heuresInput');
+    const value = parseFloat(input.value);
+
+    if (!value || value <= 0) {
+        alert('Veuillez saisir un nombre d\'heures valide');
+        return;
+    }
+
+    let nouvellesHeures = currentHeuresEffectuees;
+    if (currentAction === 'add') {
+        nouvellesHeures = Math.min(currentHeuresEffectuees + value, currentHeuresMax);
+    } else {
+        nouvellesHeures = Math.max(currentHeuresEffectuees - value, 0);
+    }
+
+    try {
+        const response = await fetch('/formateur/inscriptions/' + currentInscriptionId + '/heures', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ heures_effectuees: nouvellesHeures })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            closeHeuresModal();
+            window.location.reload();
+        } else {
+            alert('Erreur: ' + (result.error || 'Echec de la mise a jour'));
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        alert('Erreur lors de la mise a jour des heures');
+    }
+}
+
+async function updateJours(inscriptionId, nouveauxJours) {
+    if (!confirm('Marquer ' + nouveauxJours + ' jour(s) effectue(s) ?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch('/formateur/inscriptions/' + inscriptionId + '/jours', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jours_effectues: nouveauxJours })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Erreur: ' + (result.error || 'Echec de la mise a jour'));
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        alert('Erreur lors de la mise a jour des jours');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,386 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/stagiaire/dashboard" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour au tableau de bord
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-clipboard2-pulse text-capdeveo-blue"></i> Auto-positionnement
+            </h1>
+            <p class="text-gray-600 mt-1">
+                Formation: <strong><%= inscription.formation.nom %></strong>
+            </p>
+        </div>
+        <% if (autoPositionnement && autoPositionnement.statut === 'complet') { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">
+                <i class="bi bi-check-circle-fill"></i> Valide
+            </span>
+        <% } else if (autoPositionnement && autoPositionnement.statut === 'brouillon') { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-orange-100 text-orange-800">
+                <i class="bi bi-pencil"></i> Brouillon
+            </span>
+        <% } else { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-red-100 text-red-800">
+                <i class="bi bi-exclamation-triangle"></i> Obligatoire
+            </span>
+        <% } %>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <!-- Info -->
+    <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg mb-6 text-sm">
+        <i class="bi bi-info-circle-fill"></i>
+        Ce test de positionnement permet d'evaluer votre niveau et vos besoins avant le debut de la formation.
+        Il est <strong>obligatoire</strong> et aide votre formateur a adapter le contenu a votre profil.
+        Vous pouvez sauvegarder un brouillon et revenir completer plus tard.
+    </div>
+
+    <% var isLocked = autoPositionnement && autoPositionnement.statut === 'complet'; %>
+
+    <!-- Section 1: Prerequis (conditionnel) -->
+    <% if (prerequisQuestions && prerequisQuestions.length > 0) { %>
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-2">
+                <i class="bi bi-check2-square text-capdeveo-blue"></i> 1. Prerequis
+            </h2>
+            <p class="text-sm text-gray-500 mb-4">Evaluez si vous possedez les prerequis necessaires pour cette formation</p>
+
+            <div id="prerequisContainer">
+                <% prerequisQuestions.forEach(function(pq, index) {
+                    var existingReponse = prerequisReponses.find(function(r) { return r.prerequis_id === pq.id; });
+                    var reponse = existingReponse ? existingReponse.reponse : '';
+                    var commentaire = existingReponse ? existingReponse.commentaire || '' : '';
+                %>
+                    <div class="prerequis-row mb-4 p-4 bg-gray-50 rounded-lg" data-prerequis-id="<%= pq.id %>">
+                        <p class="font-medium text-gray-800 mb-3"><%= pq.question %></p>
+                        <div class="flex flex-wrap items-center gap-3 mb-2">
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= reponse === 'oui_parfaitement' ? 'bg-green-50 border-green-300 text-green-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="prereq_<%= index %>" value="oui_parfaitement" class="prereq-reponse" <%= reponse === 'oui_parfaitement' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Oui, parfaitement</span>
+                            </label>
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= reponse === 'oui_reviser' ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="prereq_<%= index %>" value="oui_reviser" class="prereq-reponse" <%= reponse === 'oui_reviser' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Oui, mais a reviser</span>
+                            </label>
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= reponse === 'non' ? 'bg-red-50 border-red-300 text-red-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="prereq_<%= index %>" value="non" class="prereq-reponse" <%= reponse === 'non' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Non</span>
+                            </label>
+                        </div>
+                        <input type="text" class="prereq-commentaire w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-2"
+                               placeholder="Commentaire (optionnel)..." value="<%= commentaire %>" <%= isLocked ? 'disabled' : '' %>>
+                    </div>
+                <% }); %>
+            </div>
+        </div>
+    <% } %>
+
+    <!-- Section 2: Competences -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-2">
+            <i class="bi bi-bar-chart-steps text-capdeveo-blue"></i> <%= prerequisQuestions && prerequisQuestions.length > 0 ? '2' : '1' %>. Competences
+        </h2>
+        <p class="text-sm text-gray-500 mb-4">Evaluez votre niveau actuel pour chaque objectif pedagogique</p>
+
+        <div id="competencesContainer">
+            <% if (objectifs && objectifs.length > 0) { %>
+                <% objectifs.forEach(function(obj, index) {
+                    var existing = competences.find(function(c) { return c.objectif_id === obj.id; });
+                    var niveau = existing ? existing.niveau : '';
+                    var commentaire = existing ? existing.commentaire || '' : '';
+                %>
+                    <div class="competence-row mb-4 p-4 bg-gray-50 rounded-lg" data-objectif-id="<%= obj.id %>">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h4 class="font-medium text-gray-800"><%= obj.titre %></h4>
+                                <% if (obj.description) { %>
+                                    <p class="text-xs text-gray-500 mt-1"><%= obj.description %></p>
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 mb-2">
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= niveau === 'debutant' ? 'bg-red-50 border-red-300 text-red-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="comp_<%= index %>" value="debutant" class="comp-niveau" <%= niveau === 'debutant' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Debutant</span>
+                            </label>
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= niveau === 'intermediaire' ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="comp_<%= index %>" value="intermediaire" class="comp-niveau" <%= niveau === 'intermediaire' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Intermediaire</span>
+                            </label>
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= niveau === 'avance' ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="comp_<%= index %>" value="avance" class="comp-niveau" <%= niveau === 'avance' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Avance</span>
+                            </label>
+                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                <%= niveau === 'expert' ? 'bg-green-50 border-green-300 text-green-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
+                                <input type="radio" name="comp_<%= index %>" value="expert" class="comp-niveau" <%= niveau === 'expert' ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                                <span class="text-sm font-medium">Expert</span>
+                            </label>
+                        </div>
+                        <input type="text" class="comp-commentaire w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-2"
+                               placeholder="Commentaire (optionnel)..." value="<%= commentaire %>" <%= isLocked ? 'disabled' : '' %>>
+                    </div>
+                <% }); %>
+            <% } else { %>
+                <p class="text-gray-500 text-sm italic">Aucun objectif pedagogique defini pour cette formation.</p>
+            <% } %>
+        </div>
+    </div>
+
+    <!-- Section 3: Contexte professionnel -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <%
+            var sectionNum = (prerequisQuestions && prerequisQuestions.length > 0) ? 3 : 2;
+            var existingContexte = (autoPositionnement && autoPositionnement.contexte_usage) || [];
+            var existingAttentes = (autoPositionnement && autoPositionnement.attentes) || [];
+        %>
+        <h2 class="text-xl font-bold text-gray-800 mb-2">
+            <i class="bi bi-briefcase text-capdeveo-blue"></i> <%= sectionNum %>. Contexte professionnel
+        </h2>
+        <p class="text-sm text-gray-500 mb-4">Aidez-nous a comprendre votre contexte et vos attentes</p>
+
+        <div class="mb-6">
+            <h3 class="font-medium text-gray-700 mb-3">Dans quel contexte utiliserez-vous ces competences ?</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="contexteContainer">
+                <% var contexteOptions = [
+                    { value: 'poste_actuel', label: 'Dans mon poste actuel' },
+                    { value: 'nouveau_poste', label: 'Pour un nouveau poste' },
+                    { value: 'reconversion', label: 'Reconversion professionnelle' },
+                    { value: 'montee_competences', label: 'Montee en competences' },
+                    { value: 'projet_personnel', label: 'Projet personnel' },
+                    { value: 'autre', label: 'Autre' }
+                ];
+                contexteOptions.forEach(function(opt) { %>
+                    <label class="flex items-center gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100 transition">
+                        <input type="checkbox" class="contexte-checkbox w-4 h-4 rounded border-gray-300 text-capdeveo-blue focus:ring-capdeveo-blue"
+                               value="<%= opt.value %>" <%= existingContexte.indexOf(opt.value) !== -1 ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                        <span class="text-sm text-gray-700"><%= opt.label %></span>
+                    </label>
+                <% }); %>
+            </div>
+        </div>
+
+        <div>
+            <h3 class="font-medium text-gray-700 mb-3">Quelles sont vos attentes principales ? <span class="text-gray-400 text-sm">(3 max)</span></h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="attentesContainer">
+                <% var attentesOptions = [
+                    { value: 'maitriser_bases', label: 'Maitriser les bases' },
+                    { value: 'approfondir', label: 'Approfondir mes connaissances' },
+                    { value: 'pratique_terrain', label: 'Mise en pratique terrain' },
+                    { value: 'certification', label: 'Obtenir une certification' },
+                    { value: 'reseau', label: 'Developper mon reseau' },
+                    { value: 'autre', label: 'Autre' }
+                ];
+                attentesOptions.forEach(function(opt) { %>
+                    <label class="flex items-center gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100 transition">
+                        <input type="checkbox" class="attente-checkbox w-4 h-4 rounded border-gray-300 text-capdeveo-blue focus:ring-capdeveo-blue"
+                               value="<%= opt.value %>" <%= existingAttentes.indexOf(opt.value) !== -1 ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                        <span class="text-sm text-gray-700"><%= opt.label %></span>
+                    </label>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 4: Amenagement -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <% var amenagementNum = (prerequisQuestions && prerequisQuestions.length > 0) ? 4 : 3; %>
+        <h2 class="text-xl font-bold text-gray-800 mb-2">
+            <i class="bi bi-universal-access text-capdeveo-blue"></i> <%= amenagementNum %>. Amenagements
+        </h2>
+        <p class="text-sm text-gray-500 mb-4">Signalez tout besoin d'amenagement particulier</p>
+
+        <div class="mb-4">
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="besoinAmenagement" class="w-5 h-5 rounded border-gray-300 text-capdeveo-blue focus:ring-capdeveo-blue"
+                       <%= autoPositionnement && autoPositionnement.besoin_amenagement ? 'checked' : '' %> <%= isLocked ? 'disabled' : '' %>>
+                <span class="text-gray-700 font-medium">J'ai besoin d'un amenagement particulier (handicap, situation specifique)</span>
+            </label>
+        </div>
+        <div id="amenagementDetail" class="<%= autoPositionnement && autoPositionnement.besoin_amenagement ? '' : 'hidden' %>">
+            <textarea id="detailAmenagement" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="Decrivez les amenagements dont vous avez besoin..." <%= isLocked ? 'disabled' : '' %>><%= autoPositionnement && autoPositionnement.detail_amenagement ? autoPositionnement.detail_amenagement : '' %></textarea>
+        </div>
+    </div>
+
+    <!-- Boutons -->
+    <% if (!isLocked) { %>
+        <div class="flex justify-between items-center">
+            <a href="/stagiaire/dashboard" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition">
+                Annuler
+            </a>
+            <div class="flex gap-3">
+                <button onclick="saveAutoPositionnement(false)" class="px-6 py-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white rounded-lg transition">
+                    <i class="bi bi-save"></i> Sauvegarder brouillon
+                </button>
+                <button onclick="saveAutoPositionnement(true)" class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition">
+                    <i class="bi bi-check-circle"></i> Valider et terminer
+                </button>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg text-sm text-center">
+            <i class="bi bi-check-circle-fill"></i>
+            Votre auto-positionnement a ete valide le <%= autoPositionnement.date_validation ? new Date(autoPositionnement.date_validation).toLocaleDateString('fr-FR') : '' %>.
+            Il n'est plus modifiable.
+        </div>
+    <% } %>
+</div>
+
+<script>
+document.getElementById('besoinAmenagement').addEventListener('change', function() {
+    document.getElementById('amenagementDetail').classList.toggle('hidden', !this.checked);
+});
+
+// Limit attentes to 3 max
+document.querySelectorAll('.attente-checkbox').forEach(function(cb) {
+    cb.addEventListener('change', function() {
+        var checked = document.querySelectorAll('.attente-checkbox:checked');
+        if (checked.length > 3) {
+            this.checked = false;
+        }
+    });
+});
+
+// Dynamic radio styling for prerequis
+document.querySelectorAll('.prereq-reponse').forEach(function(radio) {
+    radio.addEventListener('change', function() {
+        var row = this.closest('.prerequis-row');
+        var labels = row.querySelectorAll('label');
+        labels.forEach(function(label) {
+            var input = label.querySelector('input[type="radio"]');
+            if (!input) return;
+            label.className = 'flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition ';
+            if (input.checked) {
+                if (input.value === 'oui_parfaitement') label.className += 'bg-green-50 border-green-300 text-green-700';
+                else if (input.value === 'oui_reviser') label.className += 'bg-orange-50 border-orange-300 text-orange-700';
+                else if (input.value === 'non') label.className += 'bg-red-50 border-red-300 text-red-700';
+            } else {
+                label.className += 'bg-white border-gray-300 hover:border-gray-400';
+            }
+        });
+    });
+});
+
+// Dynamic radio styling for competences
+document.querySelectorAll('.comp-niveau').forEach(function(radio) {
+    radio.addEventListener('change', function() {
+        var row = this.closest('.competence-row');
+        var labels = row.querySelectorAll('label');
+        labels.forEach(function(label) {
+            var input = label.querySelector('input');
+            label.className = 'flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition ';
+            if (input.checked) {
+                if (input.value === 'debutant') label.className += 'bg-red-50 border-red-300 text-red-700';
+                else if (input.value === 'intermediaire') label.className += 'bg-orange-50 border-orange-300 text-orange-700';
+                else if (input.value === 'avance') label.className += 'bg-blue-50 border-blue-300 text-blue-700';
+                else if (input.value === 'expert') label.className += 'bg-green-50 border-green-300 text-green-700';
+            } else {
+                label.className += 'bg-white border-gray-300 hover:border-gray-400';
+            }
+        });
+    });
+});
+
+function showAlert(message, type) {
+    var container = document.getElementById('alertContainer');
+    var div = document.createElement('div');
+    div.className = (type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800') + ' border px-4 py-3 rounded-lg mb-6 text-sm font-medium';
+    div.textContent = message;
+    container.replaceChildren(div);
+    setTimeout(function() { container.replaceChildren(); }, 5000);
+}
+
+async function saveAutoPositionnement(complete) {
+    // Collecte des competences
+    var competences = [];
+    document.querySelectorAll('.competence-row').forEach(function(row) {
+        var objectifId = row.dataset.objectifId;
+        var titre = row.querySelector('h4').textContent.trim();
+        var niveauRadio = row.querySelector('.comp-niveau:checked');
+        if (!niveauRadio) return;
+        var commentaire = row.querySelector('.comp-commentaire').value.trim();
+        competences.push({
+            objectif_id: objectifId,
+            titre: titre,
+            niveau: niveauRadio.value,
+            commentaire: commentaire
+        });
+    });
+
+    // Collecte des prerequis
+    var prerequis_reponses = [];
+    document.querySelectorAll('.prerequis-row').forEach(function(row) {
+        var prerequisId = row.dataset.prerequisId;
+        var reponseRadio = row.querySelector('.prereq-reponse:checked');
+        if (!reponseRadio) return;
+        var commentaire = row.querySelector('.prereq-commentaire').value.trim();
+        prerequis_reponses.push({
+            prerequis_id: prerequisId,
+            reponse: reponseRadio.value,
+            commentaire: commentaire
+        });
+    });
+
+    // Collecte du contexte
+    var contexte_usage = [];
+    document.querySelectorAll('.contexte-checkbox:checked').forEach(function(cb) {
+        contexte_usage.push(cb.value);
+    });
+
+    // Collecte des attentes
+    var attentes = [];
+    document.querySelectorAll('.attente-checkbox:checked').forEach(function(cb) {
+        attentes.push(cb.value);
+    });
+
+    if (complete && competences.length === 0) {
+        showAlert('Veuillez evaluer au moins un objectif avant de valider.', 'error');
+        return;
+    }
+
+    var data = {
+        competences: competences,
+        prerequis_reponses: prerequis_reponses,
+        contexte_usage: contexte_usage,
+        attentes: attentes,
+        amenagement: document.getElementById('besoinAmenagement').checked,
+        detail_amenagement: document.getElementById('detailAmenagement').value.trim(),
+        complete: complete
+    };
+
+    try {
+        var response = await fetch('/stagiaire/auto-positionnement/<%= inscription.id %>', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        var result = await response.json();
+
+        if (result.success) {
+            showAlert(complete ? 'Auto-positionnement valide avec succes !' : 'Brouillon enregistre !', 'success');
+            setTimeout(function() { window.location.reload(); }, 1500);
+        } else {
+            showAlert('Erreur: ' + (result.error || 'Echec'), 'error');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        showAlert('Erreur de connexion', 'error');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

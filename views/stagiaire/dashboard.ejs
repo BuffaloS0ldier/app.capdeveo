@@ -1,0 +1,806 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Bonjour <%= user.prenom %> !</h1>
+        <p class="text-gray-600 mt-2">Bienvenue sur votre espace de formation</p>
+    </div>
+
+    <!-- Accès rapide -->
+    <div class="mb-10">
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <!-- Formations -->
+            <a href="/stagiaire/formations" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #3885C6;">
+                        <i class="bi bi-book-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Formations</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+
+            <!-- Certificat -->
+            <a href="/stagiaire/diplomes" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #E5A82D;">
+                        <i class="bi bi-award-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Certificat</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+
+            <!-- Évaluations -->
+            <a href="/stagiaire/evaluations" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #059669;">
+                        <i class="bi bi-clipboard2-check-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Évaluations</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+
+            <!-- Calendrier -->
+            <a href="/stagiaire/calendrier" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #7c3aed;">
+                        <i class="bi bi-calendar3"></i>
+                    </div>
+                    <span class="qa-card-label">Calendrier</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+
+            <!-- Supports -->
+            <a href="/stagiaire/support" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #e11d48;">
+                        <i class="bi bi-folder-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Supports</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+
+            <!-- Besoin d'aide -->
+            <a href="/stagiaire/aide" class="qa-card group">
+                <div class="qa-card-inner">
+                    <div class="qa-card-icon" style="color: #64748b;">
+                        <i class="bi bi-question-circle-fill"></i>
+                    </div>
+                    <span class="qa-card-label">Aide</span>
+                    <span class="qa-card-arrow"><i class="bi bi-arrow-right-short"></i></span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <style>
+        /* Signature presence slots */
+        .dash-sig-slot {
+            position: relative;
+            border: 1.5px dashed #d1d5db;
+            border-radius: 0.5rem;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fafafa;
+            transition: all 0.2s ease;
+        }
+        .dash-sig-slot:hover { border-color: #9ca3af; }
+        .dash-sig-slot.signed {
+            border-style: solid;
+            border-color: #d1d5db;
+            background: #fff;
+        }
+        .dash-sig-badge {
+            position: absolute;
+            top: -8px;
+            left: 12px;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 2px 10px;
+            border-radius: 4px;
+            background: #f3f4f6;
+            color: #6b7280;
+            border: 1px solid #e5e7eb;
+        }
+        .dash-sig-badge.done {
+            background: #f0fdf4;
+            color: #16a34a;
+            border-color: #bbf7d0;
+        }
+        .dash-sig-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.5rem 1.25rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: #374151;
+            border: 1.5px solid #d1d5db;
+            border-radius: 0.5rem;
+            background: #fff;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .dash-sig-btn:hover {
+            border-color: #111827;
+            color: #111827;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .dash-sig-thumb {
+            max-height: 48px;
+            max-width: 140px;
+            object-fit: contain;
+            filter: contrast(1.2);
+        }
+
+        /* Signature modal */
+        .sig-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        .sig-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .sig-modal {
+            background: #fff;
+            border-radius: 0.75rem;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.15);
+            width: 520px;
+            max-width: 95vw;
+            transform: translateY(12px) scale(0.98);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sig-overlay.open .sig-modal {
+            transform: translateY(0) scale(1);
+        }
+        .sig-canvas-wrap {
+            position: relative;
+            border: 1.5px solid #d1d5db;
+            border-radius: 0.5rem;
+            background: #fff;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+        .sig-canvas-wrap::after {
+            content: '';
+            position: absolute;
+            bottom: 40px;
+            left: 32px;
+            right: 32px;
+            height: 1px;
+            background: #e5e7eb;
+            pointer-events: none;
+        }
+        .sig-canvas-wrap canvas {
+            display: block;
+            width: 100%;
+            height: 200px;
+            touch-action: none;
+        }
+        .sig-hint {
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            font-size: 0.6875rem;
+            color: #9ca3af;
+            pointer-events: none;
+            font-style: italic;
+        }
+        .modal-btn {
+            padding: 0.625rem 1.5rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1.5px solid transparent;
+        }
+        .modal-btn-primary {
+            background: #111827;
+            color: #fff;
+            border-color: #111827;
+        }
+        .modal-btn-primary:hover { background: #000; }
+        .modal-btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+        .modal-btn-ghost {
+            background: transparent;
+            color: #6b7280;
+            border-color: #e5e7eb;
+        }
+        .modal-btn-ghost:hover { border-color: #d1d5db; color: #374151; }
+        .modal-btn-danger {
+            background: transparent;
+            color: #dc2626;
+            border-color: #fecaca;
+        }
+        .modal-btn-danger:hover { background: #fef2f2; border-color: #dc2626; }
+
+        .qa-card {
+            display: block;
+            text-decoration: none;
+        }
+
+        .qa-card-inner {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem 1rem;
+            border-radius: 0.75rem;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            overflow: hidden;
+            transition: all 0.2s ease;
+            min-height: 120px;
+        }
+
+        .qa-card:hover .qa-card-inner {
+            border-color: #d1d5db;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            transform: translateY(-2px);
+        }
+
+        .qa-card-icon {
+            font-size: 1.75rem;
+            margin-bottom: 0.75rem;
+            transition: transform 0.2s ease;
+        }
+
+        .qa-card:hover .qa-card-icon {
+            transform: scale(1.1);
+        }
+
+        .qa-card-label {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: #4b5563;
+            text-align: center;
+            letter-spacing: 0.01em;
+            transition: color 0.2s ease;
+        }
+
+        .qa-card:hover .qa-card-label {
+            color: #111827;
+        }
+
+        .qa-card-arrow {
+            position: absolute;
+            top: 0.625rem;
+            right: 0.625rem;
+            font-size: 1.125rem;
+            color: #d1d5db;
+            transition: all 0.2s ease;
+            opacity: 0;
+            transform: translateX(-4px);
+        }
+
+        .qa-card:hover .qa-card-arrow {
+            opacity: 1;
+            transform: translateX(0);
+            color: #6b7280;
+        }
+
+        @media (max-width: 768px) {
+            .qa-card-inner {
+                min-height: 100px;
+                padding: 1.25rem 0.75rem;
+            }
+            .qa-card-icon {
+                font-size: 1.5rem;
+            }
+            .qa-card-label {
+                font-size: 0.75rem;
+            }
+            .qa-card-arrow {
+                display: none;
+            }
+        }
+    </style>
+
+    <%
+        function formatHeure(timestamp) {
+            if (!timestamp) return '';
+            const d = new Date(timestamp);
+            return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+        }
+        const joursFr = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+        const moisFr = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+        const nowDate = new Date();
+        const dateStrFr = joursFr[nowDate.getDay()] + ' ' + nowDate.getDate() + ' ' + moisFr[nowDate.getMonth()] + ' ' + nowDate.getFullYear();
+    %>
+
+    <div class="mb-8">
+        <% if (inscriptions && inscriptions.length > 0) { %>
+            <!-- Titres des deux colonnes -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2"><i class="bi bi-book"></i> Mes formations en cours</h2>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-full">
+                        <i class="bi bi-calendar3"></i> <%= dateStrFr %>
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2"><i class="bi bi-pen"></i> Feuille d'émargement</h2>
+                </div>
+            </div>
+
+            <!-- Paires formation + émargement par inscription -->
+            <div class="flex flex-col gap-6">
+                <% inscriptions.forEach(function(inscription, idx) {
+                    const insSigs = (typeof signaturesMap !== 'undefined' && signaturesMap[inscription.id]) ? signaturesMap[inscription.id] : {};
+                    const days = inscription.training_days || [];
+                    const pr = inscription.presence_rate || { total: 0, signed: 0, rate: 0 };
+                %>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Formation -->
+                        <div class="bg-white rounded-lg border border-gray-200 overflow-hidden hover:border-gray-300 hover:shadow-md transition-all duration-200 flex flex-col">
+                            <div class="border-b border-gray-200 px-5 py-4 flex items-center justify-between">
+                                <h3 class="text-gray-900 font-bold text-base"><%= inscription.formation.nom %></h3>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col">
+                                <div class="mb-4">
+                                    <p class="text-xs text-gray-400 uppercase tracking-wider font-medium mb-0.5">Formateur</p>
+                                    <p class="font-medium text-sm text-gray-800"><%= inscription.formateur.prenom %> <%= inscription.formateur.nom %></p>
+                                </div>
+
+                                <div class="mb-4">
+                                    <%
+                                        const heuresTotal = inscription.heures_effectuees || 0;
+                                        const heuresParJour = inscription.formation.heures_par_jour || 7;
+                                        const joursEffectues = inscription.jours_effectues || 0;
+                                        const moyenneHeuresParJour = joursEffectues > 0 ? heuresTotal / joursEffectues : 0;
+                                        const hMoyenne = Math.floor(moyenneHeuresParJour);
+                                        const mMoyenne = Math.round((moyenneHeuresParJour - hMoyenne) * 60);
+                                        const hTotal = Math.floor(heuresTotal);
+                                        const mTotal = Math.round((heuresTotal - hTotal) * 60);
+                                    %>
+                                    <div class="flex justify-between text-sm mb-1.5">
+                                        <span class="text-gray-500 text-xs">Progression heures/jour</span>
+                                        <span class="font-semibold text-xs text-gray-700"><%= Math.round((moyenneHeuresParJour / heuresParJour) * 100) %>%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-100 rounded-full h-1.5 mb-2">
+                                        <div class="bg-gray-800 h-1.5 rounded-full transition-all duration-300" style="width: <%= Math.min(Math.round((moyenneHeuresParJour / heuresParJour) * 100), 100) %>%"></div>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mb-0.5">
+                                        <span class="font-medium text-gray-600">Moyenne:</span> <%= hMoyenne %>h<%= mMoyenne > 0 ? ' ' + mMoyenne + 'min' : '' %> / <%= heuresParJour %>h par jour
+                                    </p>
+                                    <p class="text-xs text-gray-400">
+                                        <span class="font-medium text-gray-500">Total:</span> <%= hTotal %>h<%= mTotal > 0 ? ' ' + mTotal + 'min' : '' %> / <%= inscription.formation.duree_heures %>h
+                                    </p>
+                                </div>
+
+                                <% if (inscription.nombre_jours && inscription.nombre_jours > 0) { %>
+                                    <div class="mb-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="text-xs text-gray-600 font-medium">
+                                                <i class="bi bi-calendar-check"></i> Jours de formation
+                                            </span>
+                                            <span class="text-xs font-bold text-gray-800">
+                                                <%= inscription.jours_effectues || 0 %> / <%= inscription.nombre_jours %> jours
+                                            </span>
+                                        </div>
+                                        <div class="w-full bg-gray-200 rounded-full h-1.5">
+                                            <div class="bg-gray-700 h-1.5 rounded-full transition-all duration-300"
+                                                 style="width: <%= Math.min(Math.round(((inscription.jours_effectues || 0) / inscription.nombre_jours) * 100), 100) %>%"></div>
+                                        </div>
+                                        <% if ((inscription.jours_effectues || 0) >= inscription.nombre_jours) { %>
+                                            <p class="text-xs text-gray-700 mt-1.5 font-semibold">
+                                                <i class="bi bi-check-circle-fill"></i> Formation completee
+                                            </p>
+                                        <% } else { %>
+                                            <p class="text-xs text-gray-500 mt-1.5">
+                                                Encore <%= inscription.nombre_jours - (inscription.jours_effectues || 0) %> jour<%= (inscription.nombre_jours - (inscription.jours_effectues || 0)) > 1 ? 's' : '' %> a valider
+                                            </p>
+                                        <% } %>
+                                    </div>
+                                <% } %>
+
+                                <div class="flex flex-col gap-2 mt-auto pt-4 border-t border-gray-100">
+                                    <% if (inscription.lien_meeting) { %>
+                                        <a href="<%= inscription.lien_meeting %>" target="_blank"
+                                           class="flex items-center justify-center gap-2 w-full text-center bg-gray-900 hover:bg-black text-white text-sm py-2.5 rounded-lg transition-colors duration-150 font-medium">
+                                            <i class="bi bi-camera-video"></i> Rejoindre la visio
+                                        </a>
+                                    <% } %>
+
+                                    <a href="/stagiaire/support" class="flex items-center justify-center gap-2 w-full text-center border border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-700 text-sm py-2.5 rounded-lg transition-all duration-150 font-medium">
+                                        <i class="bi bi-file-earmark-text"></i> Voir les supports
+                                    </a>
+                                </div>
+
+                                <!-- Badges Qualiopi -->
+                                <%
+                                    var qi = (typeof qualiopiMap !== 'undefined' && qualiopiMap[inscription.id]) ? qualiopiMap[inscription.id] : {};
+                                %>
+                                <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100">
+                                    <% if (qi.autoPositionnementStatut === 'complet') { %>
+                                        <a href="/stagiaire/auto-positionnement/<%= inscription.id %>"
+                                           class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition bg-green-50 text-green-700 border border-green-200 hover:bg-green-100">
+                                            <i class="bi bi-check-circle-fill"></i> Positionnement complete
+                                        </a>
+                                    <% } else if (qi.autoPositionnementStatut === 'brouillon') { %>
+                                        <a href="/stagiaire/auto-positionnement/<%= inscription.id %>"
+                                           class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100">
+                                            <i class="bi bi-pencil"></i> Positionnement en cours
+                                        </a>
+                                    <% } else { %>
+                                        <a href="/stagiaire/auto-positionnement/<%= inscription.id %>"
+                                           class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 animate-pulse">
+                                            <i class="bi bi-exclamation-triangle-fill"></i> Test de positionnement obligatoire
+                                        </a>
+                                    <% } %>
+                                    <% if (inscription.statut === 'terminee') { %>
+                                        <a href="/stagiaire/satisfaction/<%= inscription.id %>"
+                                           class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition
+                                               <% if (qi.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100<% } %>">
+                                            <i class="bi bi-<%= qi.satisfaction ? 'check-circle-fill' : 'star' %>"></i>
+                                            Satisfaction
+                                        </a>
+                                    <% } else { %>
+                                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed">
+                                            <i class="bi bi-lock-fill"></i> Satisfaction
+                                        </span>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Émargement -->
+                        <div class="bg-white rounded-lg border border-gray-200 overflow-hidden flex flex-col">
+                            <div class="border-b border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-gray-900 font-bold text-base"><%= inscription.formation.nom %></h3>
+                                    <p class="text-xs text-gray-500 mt-0.5">Formateur : <%= inscription.formateur.prenom %> <%= inscription.formateur.nom %></p>
+                                </div>
+                                <% if (days.length > 0) { %>
+                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full
+                                        <% if (pr.rate === 100) { %>bg-green-50 text-green-700 border border-green-200<% } else if (pr.rate >= 50) { %>bg-amber-50 text-amber-700 border border-amber-200<% } else { %>bg-gray-100 text-gray-600 border border-gray-200<% } %>">
+                                        <i class="bi bi-calendar-check"></i> <%= pr.signed %>/<%= pr.total %> jours
+                                    </span>
+                                <% } %>
+                            </div>
+
+                            <div class="p-5 flex-1">
+                                <% if (days.length === 0) { %>
+                                    <div class="text-center py-6">
+                                        <i class="bi bi-calendar-x text-2xl text-gray-300"></i>
+                                        <p class="text-sm text-gray-400 mt-2">Aucune date de formation définie</p>
+                                    </div>
+                                <% } else { %>
+                                    <!-- Barre de taux de présence -->
+                                    <div class="mb-5">
+                                        <div class="flex justify-between items-center mb-1.5">
+                                            <span class="text-xs font-medium text-gray-500">Taux de présence</span>
+                                            <span class="text-xs font-bold <% if (pr.rate === 100) { %>text-green-600<% } else if (pr.rate >= 50) { %>text-amber-600<% } else { %>text-gray-600<% } %>"><%= pr.rate %>%</span>
+                                        </div>
+                                        <div class="w-full bg-gray-100 rounded-full h-2">
+                                            <div class="h-2 rounded-full transition-all duration-500 <% if (pr.rate === 100) { %>bg-green-500<% } else if (pr.rate >= 50) { %>bg-amber-500<% } else { %>bg-gray-400<% } %>" style="width: <%= pr.rate %>%"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Grille des jours -->
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        <% days.forEach(function(day, dayIdx) {
+                                            const dayDate = day.date;
+                                            const daySig = insSigs[dayDate] || null;
+                                            const isFuture = dayDate > todayStr;
+                                            const isToday = dayDate === todayStr;
+                                            const isPast = dayDate < todayStr;
+                                            const isSigned = !!daySig;
+
+                                            const dp = new Date(dayDate + 'T00:00:00');
+                                            const joursSemaine = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+                                            const jourLabel = joursSemaine[dp.getDay()];
+                                            const jourNum = String(dp.getDate()).padStart(2,'0') + '/' + String(dp.getMonth()+1).padStart(2,'0');
+
+                                            let borderColor, bgColor, opacity;
+                                            if (isSigned) {
+                                                borderColor = 'border-green-300'; bgColor = 'bg-green-50'; opacity = '';
+                                            } else if (isToday) {
+                                                borderColor = 'border-blue-300'; bgColor = 'bg-blue-50'; opacity = '';
+                                            } else if (isFuture) {
+                                                borderColor = 'border-gray-200'; bgColor = 'bg-gray-50'; opacity = 'opacity-60';
+                                            } else {
+                                                borderColor = 'border-red-200'; bgColor = 'bg-red-50'; opacity = '';
+                                            }
+                                        %>
+                                            <div class="rounded-lg border <%= borderColor %> <%= bgColor %> <%= opacity %> p-3 text-center">
+                                                <p class="text-xs font-semibold text-gray-600 mb-0.5"><%= jourLabel %></p>
+                                                <p class="text-sm font-bold text-gray-800 mb-2"><%= jourNum %></p>
+
+                                                <% if (isSigned) { %>
+                                                    <span class="inline-flex items-center gap-1 text-xs font-semibold text-green-700 mb-1.5">
+                                                        <i class="bi bi-check-circle-fill"></i> Signé
+                                                    </span>
+                                                    <div>
+                                                        <img src="<%= daySig.signature_data %>" alt="Signature" class="dash-sig-thumb mx-auto mb-1">
+                                                        <p class="text-[10px] text-gray-400">à <%= formatHeure(daySig.heure_signature) %></p>
+                                                    </div>
+                                                <% } else if (isToday) { %>
+                                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full mb-2">
+                                                        <i class="bi bi-circle-fill text-[6px]"></i> Aujourd'hui
+                                                    </span>
+                                                    <div>
+                                                        <button onclick="openSignModal('<%= inscription.id %>')" class="dash-sig-btn text-xs !py-1.5 !px-3">
+                                                            <i class="bi bi-pen"></i> Signer
+                                                        </button>
+                                                    </div>
+                                                <% } else if (isFuture) { %>
+                                                    <span class="inline-flex items-center gap-1 text-xs text-gray-400">
+                                                        <i class="bi bi-lock-fill"></i> Verrouillé
+                                                    </span>
+                                                <% } else { %>
+                                                    <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-500">
+                                                        <i class="bi bi-x-circle-fill"></i> Absent
+                                                    </span>
+                                                <% } %>
+                                            </div>
+                                        <% }); %>
+                                    </div>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } else { %>
+            <div class="bg-white rounded-lg border border-gray-200 p-8 text-center">
+                <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+                <p class="text-gray-500 text-sm">Aucune formation en cours pour le moment</p>
+            </div>
+        <% } %>
+    </div>
+
+    <!-- Formations terminées -->
+    <% if (typeof inscriptionsTerminees !== 'undefined' && inscriptionsTerminees && inscriptionsTerminees.length > 0) { %>
+        <div class="mb-8">
+            <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2 mb-4">
+                <i class="bi bi-check-circle"></i> Formations terminées
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <% inscriptionsTerminees.forEach(function(insc) {
+                    var qt = (typeof qualiopiMap !== 'undefined' && qualiopiMap[insc.id]) ? qualiopiMap[insc.id] : {};
+                %>
+                    <div class="bg-white rounded-lg border border-gray-200 p-5 hover:border-gray-300 hover:shadow-md transition-all duration-200">
+                        <h3 class="font-bold text-gray-900 text-sm mb-1"><%= insc.formation.nom %></h3>
+                        <p class="text-xs text-gray-500 mb-3">Formateur: <%= insc.formateur.prenom %> <%= insc.formateur.nom %></p>
+                        <span class="inline-flex items-center text-xs font-semibold px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200 mb-3">
+                            <i class="bi bi-check-circle-fill mr-1"></i> Terminée
+                        </span>
+                        <div class="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+                            <a href="/stagiaire/auto-positionnement/<%= insc.id %>"
+                               class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition
+                                   <% if (qt.autoPositionnement) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100<% } %>">
+                                <i class="bi bi-<%= qt.autoPositionnement ? 'check-circle-fill' : 'clipboard2-pulse' %>"></i>
+                                Auto-positionnement
+                            </a>
+                            <a href="/stagiaire/satisfaction/<%= insc.id %>"
+                               class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition
+                                   <% if (qt.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100<% } %>">
+                                <i class="bi bi-<%= qt.satisfaction ? 'check-circle-fill' : 'star' %>"></i>
+                                Satisfaction
+                            </a>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        </div>
+    <% } %>
+
+    <!-- Section Trustpilot et Google Avis -->
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">Votre retour sur Capdeveo</h2>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Trustpilot Button -->
+            <div class="bg-white rounded-lg shadow p-6 flex items-center justify-center min-h-[140px]">
+                <a href="https://fr.trustpilot.com/evaluate/capdeveo.fr" target="_blank" rel="noopener"
+                   class="flex items-center gap-3 bg-white hover:bg-gray-50 text-gray-800 font-semibold py-3 px-6 border border-gray-300 rounded-lg shadow-sm transition-all duration-200 hover:shadow-md w-full justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-6 h-6">
+                        <path fill="#00B67A" d="M256 0C114.6 0 0 114.6 0 256s114.6 256 256 256 256-114.6 256-256S397.4 0 256 0z"/>
+                        <path fill="#FFF" d="M256 83.2l40.8 125.6h132l-106.8 77.6 40.8 125.6L256 334.4 149.2 412l40.8-125.6-106.8-77.6h132z"/>
+                    </svg>
+                    <span>Laisser un avis Trustpilot</span>
+                </a>
+            </div>
+
+            <!-- Google Avis Button -->
+            <div class="bg-white rounded-lg shadow p-6 flex items-center justify-center min-h-[140px]">
+                <a href="https://g.page/r/CTibw_35Iz8UEAE/review" target="_blank" rel="noopener"
+                   class="flex items-center gap-3 bg-white hover:bg-gray-50 text-gray-800 font-semibold py-3 px-6 border border-gray-300 rounded-lg shadow-sm transition-all duration-200 hover:shadow-md w-full justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="w-6 h-6">
+                        <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+                        <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
+                        <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
+                        <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
+                    </svg>
+                    <span>Laisser un avis Google</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de signature -->
+<div class="sig-overlay" id="sigOverlay">
+    <div class="sig-modal">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div>
+                <h3 class="font-bold text-gray-900 text-base" id="sigModalTitle">Signer ma présence</h3>
+                <p class="text-xs text-gray-400 mt-0.5" id="sigModalSub">Dessinez votre signature ci-dessous</p>
+            </div>
+            <button onclick="closeSignModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+        </div>
+        <div class="p-5">
+            <div class="sig-canvas-wrap mb-4">
+                <canvas id="sigCanvas"></canvas>
+                <span class="sig-hint">Signez ici</span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+                <button onclick="clearCanvas()" class="modal-btn modal-btn-danger">
+                    <i class="bi bi-arrow-counterclockwise"></i> Effacer
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="closeSignModal()" class="modal-btn modal-btn-ghost">Annuler</button>
+                    <button onclick="submitSignature()" class="modal-btn modal-btn-primary" id="sigSubmitBtn" disabled>
+                        Valider la signature
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    let canvas, ctx, drawing = false, hasStrokes = false;
+    let currentInscriptionId = null;
+
+    function initCanvas() {
+        canvas = document.getElementById('sigCanvas');
+        if (!canvas) return;
+        ctx = canvas.getContext('2d');
+
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+        resize();
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const t = e.touches ? e.touches[0] : e;
+            return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+        }
+
+        function startDraw(e) {
+            e.preventDefault();
+            drawing = true;
+            const p = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+        }
+        function moveDraw(e) {
+            if (!drawing) return;
+            e.preventDefault();
+            const p = getPos(e);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            if (!hasStrokes) {
+                hasStrokes = true;
+                document.getElementById('sigSubmitBtn').disabled = false;
+            }
+        }
+        function stopDraw(e) {
+            if (e) e.preventDefault();
+            drawing = false;
+        }
+
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', moveDraw);
+        canvas.addEventListener('mouseup', stopDraw);
+        canvas.addEventListener('mouseleave', stopDraw);
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', moveDraw, { passive: false });
+        canvas.addEventListener('touchend', stopDraw);
+    }
+
+    window.openSignModal = function(inscriptionId) {
+        currentInscriptionId = inscriptionId;
+        const overlay = document.getElementById('sigOverlay');
+        overlay.classList.add('open');
+        if (!canvas) initCanvas();
+        clearCanvas();
+    };
+
+    window.closeSignModal = function() {
+        document.getElementById('sigOverlay').classList.remove('open');
+        currentInscriptionId = null;
+    };
+
+    window.clearCanvas = function() {
+        if (!canvas || !ctx) return;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+        hasStrokes = false;
+        document.getElementById('sigSubmitBtn').disabled = true;
+    };
+
+    window.submitSignature = async function() {
+        if (!hasStrokes || !currentInscriptionId) return;
+        const btn = document.getElementById('sigSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Envoi...';
+
+        try {
+            const signatureData = canvas.toDataURL('image/png');
+            const resp = await fetch('/stagiaire/presence/signer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    inscription_id: currentInscriptionId,
+                    type_signature: 'journee',
+                    signature_data: signatureData
+                })
+            });
+            const data = await resp.json();
+            if (data.success) {
+                window.location.reload();
+            } else {
+                btn.textContent = 'Valider la signature';
+                btn.disabled = false;
+                const msg = data.message || 'Erreur lors de la signature';
+                alert(msg);
+            }
+        } catch (err) {
+            btn.textContent = 'Valider la signature';
+            btn.disabled = false;
+            alert('Erreur de connexion');
+        }
+    };
+
+    // Close modal on overlay click
+    document.addEventListener('DOMContentLoaded', function() {
+        const overlay = document.getElementById('sigOverlay');
+        if (overlay) {
+            overlay.addEventListener('click', function(e) {
+                if (e.target === overlay) closeSignModal();
+            });
+        }
+    });
+
+    // Close on Escape
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeSignModal();
+    });
+})();
+</script>
+
+<%- include('../partials/footer') %>

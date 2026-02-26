@@ -1,0 +1,142 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/formateur/positionnements" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour aux positionnements
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-clipboard2-pulse text-capdeveo-blue"></i> Resultats auto-positionnement
+            </h1>
+            <p class="text-gray-600 mt-1">
+                Stagiaire: <strong><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></strong>
+            </p>
+            <p class="text-gray-500 text-sm">
+                Formation: <%= inscription.formation.nom %>
+            </p>
+        </div>
+        <% if (autoPositionnement) { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold
+                <% if (autoPositionnement.statut === 'complet') { %>bg-green-100 text-green-800<% } else { %>bg-orange-100 text-orange-800<% } %>">
+                <%= autoPositionnement.statut === 'complet' ? 'Complete' : 'Brouillon' %>
+            </span>
+        <% } %>
+    </div>
+
+    <% if (!autoPositionnement) { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-clipboard-x text-6xl text-gray-400 mb-4"></i>
+            <p class="text-gray-600 text-lg">Ce stagiaire n'a pas encore rempli son auto-positionnement.</p>
+        </div>
+    <% } else { %>
+
+        <!-- Section 1: Prerequis -->
+        <% if (prerequisReponses && prerequisReponses.length > 0) { %>
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="bi bi-check2-square text-capdeveo-blue"></i> Prerequis
+                </h2>
+                <div class="space-y-3">
+                    <% prerequisReponses.forEach(function(pr) { %>
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <p class="font-medium text-gray-800 mb-2"><%= pr.question %></p>
+                            <span class="px-2 py-0.5 rounded text-xs font-medium
+                                <% if (pr.reponse === 'oui_parfaitement') { %>bg-green-100 text-green-700
+                                <% } else if (pr.reponse === 'oui_reviser') { %>bg-orange-100 text-orange-700
+                                <% } else { %>bg-red-100 text-red-700<% } %>">
+                                <%= pr.reponse === 'oui_parfaitement' ? 'Oui, parfaitement' : pr.reponse === 'oui_reviser' ? 'Oui, a reviser' : 'Non' %>
+                            </span>
+                            <% if (pr.commentaire) { %>
+                                <p class="text-sm text-gray-600 mt-2 italic"><%= pr.commentaire %></p>
+                            <% } %>
+                        </div>
+                    <% }); %>
+                </div>
+            </div>
+        <% } %>
+
+        <!-- Section 2: Competences -->
+        <% if (competences && competences.length > 0) { %>
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="bi bi-bar-chart-steps text-capdeveo-blue"></i> Competences
+                </h2>
+                <div class="space-y-3">
+                    <% competences.forEach(function(comp) { %>
+                        <div class="p-4 bg-gray-50 rounded-lg flex justify-between items-center flex-wrap gap-2">
+                            <div>
+                                <p class="font-medium text-gray-800"><%= comp.competence_titre %></p>
+                                <% if (comp.commentaire) { %>
+                                    <p class="text-sm text-gray-600 mt-1 italic"><%= comp.commentaire %></p>
+                                <% } %>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-medium
+                                <% if (comp.niveau === 'debutant') { %>bg-red-100 text-red-700
+                                <% } else if (comp.niveau === 'intermediaire') { %>bg-orange-100 text-orange-700
+                                <% } else if (comp.niveau === 'avance') { %>bg-blue-100 text-blue-700
+                                <% } else { %>bg-green-100 text-green-700<% } %>">
+                                <%= comp.niveau.charAt(0).toUpperCase() + comp.niveau.slice(1) %>
+                            </span>
+                        </div>
+                    <% }); %>
+                </div>
+            </div>
+        <% } %>
+
+        <!-- Section 3: Contexte professionnel -->
+        <% if ((autoPositionnement.contexte_usage && autoPositionnement.contexte_usage.length > 0) || (autoPositionnement.attentes && autoPositionnement.attentes.length > 0)) { %>
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="bi bi-briefcase text-capdeveo-blue"></i> Contexte professionnel
+                </h2>
+                <% if (autoPositionnement.contexte_usage && autoPositionnement.contexte_usage.length > 0) { %>
+                    <div class="mb-4">
+                        <h3 class="font-medium text-gray-700 mb-2">Contexte d'utilisation</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <% var contexteLabels = { poste_actuel: 'Poste actuel', nouveau_poste: 'Nouveau poste', reconversion: 'Reconversion', montee_competences: 'Montee en competences', projet_personnel: 'Projet personnel', autre: 'Autre' };
+                               autoPositionnement.contexte_usage.forEach(function(c) { %>
+                                <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm"><%= contexteLabels[c] || c %></span>
+                            <% }); %>
+                        </div>
+                    </div>
+                <% } %>
+                <% if (autoPositionnement.attentes && autoPositionnement.attentes.length > 0) { %>
+                    <div>
+                        <h3 class="font-medium text-gray-700 mb-2">Attentes</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <% var attentesLabels = { maitriser_bases: 'Maitriser les bases', approfondir: 'Approfondir', pratique_terrain: 'Pratique terrain', certification: 'Certification', reseau: 'Reseau', autre: 'Autre' };
+                               autoPositionnement.attentes.forEach(function(a) { %>
+                                <span class="px-3 py-1 bg-purple-50 text-purple-700 rounded-full text-sm"><%= attentesLabels[a] || a %></span>
+                            <% }); %>
+                        </div>
+                    </div>
+                <% } %>
+            </div>
+        <% } %>
+
+        <!-- Section 4: Amenagement -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+                <i class="bi bi-universal-access text-capdeveo-blue"></i> Amenagements
+            </h2>
+            <% if (autoPositionnement.besoin_amenagement) { %>
+                <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                    <p class="font-medium text-purple-800 mb-2"><i class="bi bi-exclamation-circle"></i> Amenagement demande</p>
+                    <% if (autoPositionnement.detail_amenagement) { %>
+                        <p class="text-gray-700"><%= autoPositionnement.detail_amenagement %></p>
+                    <% } %>
+                </div>
+            <% } else { %>
+                <p class="text-gray-500 text-sm">Aucun amenagement demande.</p>
+            <% } %>
+        </div>
+
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

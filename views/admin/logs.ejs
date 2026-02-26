@@ -1,0 +1,292 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">
+            <i class="bi bi-file-text"></i> Logs d'activité
+        </h1>
+        <p class="text-gray-600 mt-2">Suivi des actions des formateurs et stagiaires</p>
+    </div>
+
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Filtres -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">
+            <i class="bi bi-funnel"></i> Filtres
+        </h2>
+        <form method="GET" action="/admin/logs" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+                <label for="dateDebut" class="block text-sm font-medium text-gray-700 mb-2">Date de début</label>
+                <input
+                    type="date"
+                    id="dateDebut"
+                    name="dateDebut"
+                    value="<%= filters.dateDebut || '' %>"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+            </div>
+
+            <div>
+                <label for="dateFin" class="block text-sm font-medium text-gray-700 mb-2">Date de fin</label>
+                <input
+                    type="date"
+                    id="dateFin"
+                    name="dateFin"
+                    value="<%= filters.dateFin || '' %>"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+            </div>
+
+            <div>
+                <label for="role" class="block text-sm font-medium text-gray-700 mb-2">Rôle</label>
+                <select
+                    id="role"
+                    name="role"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                    <option value="tous" <%= !filters.role || filters.role === 'tous' ? 'selected' : '' %>>Tous</option>
+                    <option value="formateur" <%= filters.role === 'formateur' ? 'selected' : '' %>>Formateurs</option>
+                    <option value="stagiaire" <%= filters.role === 'stagiaire' ? 'selected' : '' %>>Stagiaires</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="userId" class="block text-sm font-medium text-gray-700 mb-2">Utilisateur</label>
+                <select
+                    id="userId"
+                    name="userId"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                    <option value="">Tous</option>
+                    <% users.forEach(u => { %>
+                        <option value="<%= u.id %>" <%= filters.userId === u.id ? 'selected' : '' %>>
+                            <%= u.prenom %> <%= u.nom %> (<%= u.role %>)
+                        </option>
+                    <% }); %>
+                </select>
+            </div>
+
+            <div class="md:col-span-4 flex gap-4">
+                <button
+                    type="submit"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition"
+                >
+                    <i class="bi bi-search"></i> Filtrer
+                </button>
+                <a
+                    href="/admin/logs"
+                    class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition"
+                >
+                    <i class="bi bi-x-circle"></i> Réinitialiser
+                </a>
+                <%
+                    // Nettoyer les filtres pour l'URL
+                    const cleanFilters = {};
+                    if (filters.dateDebut) cleanFilters.dateDebut = filters.dateDebut;
+                    if (filters.dateFin) cleanFilters.dateFin = filters.dateFin;
+                    if (filters.role && filters.role !== 'tous') cleanFilters.role = filters.role;
+                    if (filters.userId) cleanFilters.userId = filters.userId;
+                    const queryString = new URLSearchParams(cleanFilters).toString();
+                %>
+                <a
+                    href="/admin/logs/download?<%= queryString %>"
+                    class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition ml-auto"
+                    target="_blank"
+                >
+                    <i class="bi bi-file-pdf"></i> Télécharger en PDF
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Liste des logs -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <div class="px-6 py-4 bg-gray-50 border-b">
+            <h2 class="text-xl font-semibold">
+                <i class="bi bi-list-ul"></i> Historique
+                <span class="text-sm text-gray-600 ml-2">(<%= logs.length %> entrées)</span>
+            </h2>
+        </div>
+
+        <% if (logs.length === 0) { %>
+            <div class="p-8 text-center text-gray-500">
+                <i class="bi bi-inbox text-4xl"></i>
+                <p class="mt-2">Aucun log trouvé</p>
+            </div>
+        <% } else { %>
+            <div class="divide-y divide-gray-200">
+                <% logs.forEach(log => {
+                    const date = new Date(log.created_at);
+                    const formattedDate = date.toLocaleString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+
+                    let details = null;
+                    try {
+                        details = JSON.parse(log.details);
+                    } catch (e) {}
+
+                    const roleColor = log.user_role === 'formateur' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800';
+                %>
+                    <div class="p-4 hover:bg-gray-50 transition">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-3 mb-2">
+                                    <span class="<%= roleColor %> px-3 py-1 rounded-full text-xs font-semibold">
+                                        <%= log.user_role %>
+                                    </span>
+                                    <span class="font-semibold text-gray-800">
+                                        <%= log.prenom %> <%= log.nom %>
+                                    </span>
+                                    <span class="text-gray-500 text-sm">
+                                        <%= log.email %>
+                                    </span>
+                                </div>
+
+                                <div class="text-gray-700 font-medium mb-1">
+                                    <i class="bi bi-arrow-right-circle text-blue-600"></i>
+                                    <%= log.action %>
+                                </div>
+
+                                <div class="text-sm text-gray-500 space-y-1">
+                                    <div>
+                                        <i class="bi bi-clock"></i>
+                                        <%= formattedDate %>
+                                    </div>
+
+                                    <% if (log.ip_address) { %>
+                                        <div>
+                                            <i class="bi bi-globe"></i>
+                                            IP: <%= log.ip_address %>
+                                        </div>
+                                    <% } %>
+
+                                    <% if (details) { %>
+                                        <div class="bg-gray-100 p-3 rounded mt-2">
+                                            <div class="mb-2">
+                                                <i class="bi bi-info-circle text-blue-600"></i>
+                                                <strong>Détails de l'action:</strong>
+                                            </div>
+
+                                            <div class="ml-5 space-y-1 text-xs">
+                                                <div>
+                                                    <strong>Route:</strong> <%= details.method %> <%= details.path %>
+                                                </div>
+
+                                                <% if (details.file) { %>
+                                                    <div class="mt-2 bg-blue-50 p-2 rounded">
+                                                        <i class="bi bi-file-earmark text-blue-600"></i>
+                                                        <strong>Fichier uploadé:</strong><br>
+                                                        <div class="ml-4">
+                                                            - Nom: <%= details.file.name %><br>
+                                                            - Taille: <%= details.file.size %><br>
+                                                            - Type: <%= details.file.mimetype %>
+                                                        </div>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.titre_support) { %>
+                                                    <div class="mt-1">
+                                                        <i class="bi bi-tag"></i> <strong>Titre:</strong> <%= details.titre_support %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.type_support) { %>
+                                                    <div>
+                                                        <i class="bi bi-folder"></i> <strong>Type:</strong> <%= details.type_support %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.lien_externe) { %>
+                                                    <div class="mt-1 bg-green-50 p-2 rounded">
+                                                        <i class="bi bi-link-45deg text-green-600"></i>
+                                                        <strong>Lien externe:</strong><br>
+                                                        <a href="<%= details.lien_externe %>" target="_blank" class="text-blue-600 hover:underline ml-4 break-all">
+                                                            <%= details.lien_externe %>
+                                                        </a>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.categorie) { %>
+                                                    <div>
+                                                        <i class="bi bi-bookmark"></i> <strong>Catégorie:</strong> <%= details.categorie %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.visible_stagiaires) { %>
+                                                    <div>
+                                                        <i class="bi bi-eye"></i> <strong>Visible stagiaires:</strong> <%= details.visible_stagiaires %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.sujet_ticket) { %>
+                                                    <div class="mt-1">
+                                                        <i class="bi bi-chat-dots"></i> <strong>Sujet:</strong> <%= details.sujet_ticket %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.priorite) { %>
+                                                    <div>
+                                                        <i class="bi bi-flag"></i> <strong>Priorité:</strong> <%= details.priorite %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.statut) { %>
+                                                    <div>
+                                                        <i class="bi bi-circle-fill"></i> <strong>Statut:</strong> <%= details.statut %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.message) { %>
+                                                    <div class="mt-1 bg-yellow-50 p-2 rounded">
+                                                        <i class="bi bi-chat-text text-yellow-600"></i>
+                                                        <strong>Message:</strong><br>
+                                                        <div class="ml-4 text-gray-700 italic">
+                                                            "<%= details.message %>"
+                                                        </div>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.error_message) { %>
+                                                    <div class="mt-2 bg-red-50 p-2 rounded border border-red-200">
+                                                        <i class="bi bi-exclamation-triangle text-red-600"></i>
+                                                        <strong class="text-red-700">Erreur:</strong><br>
+                                                        <div class="ml-4 text-red-700">
+                                                            <%= details.error_message %>
+                                                        </div>
+                                                        <% if (details.error_name) { %>
+                                                            <div class="ml-4 mt-1 text-xs text-red-600">
+                                                                Type: <%= details.error_name %>
+                                                            </div>
+                                                        <% } %>
+                                                    </div>
+                                                <% } %>
+
+                                                <% if (details.timestamp) { %>
+                                                    <div class="mt-2 text-xs text-gray-500">
+                                                        <i class="bi bi-clock-history"></i> <%= details.timestamp %>
+                                                    </div>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

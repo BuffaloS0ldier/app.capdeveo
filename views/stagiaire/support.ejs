@@ -1,0 +1,95 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-file-earmark-text"></i> Mes supports de formation</h1>
+
+    <% if (supports && supports.length > 0) { %>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <% supports.forEach(support => { %>
+                <div class="bg-white rounded-lg shadow hover:shadow-lg transition p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="text-4xl">
+                            <% if (support.type === 'pdf') { %>
+                                <i class="bi bi-file-earmark-pdf text-red-600"></i>
+                            <% } else if (support.type === 'document') { %>
+                                <i class="bi bi-file-earmark-word text-blue-600"></i>
+                            <% } else if (support.type === 'video') { %>
+                                <i class="bi bi-camera-video text-purple-600"></i>
+                            <% } else if (support.type === 'image') { %>
+                                <i class="bi bi-file-earmark-image text-green-600"></i>
+                            <% } else if (support.type === 'lien') { %>
+                                <i class="bi bi-link-45deg text-teal-600"></i>
+                            <% } else { %>
+                                <i class="bi bi-paperclip text-gray-600"></i>
+                            <% } %>
+                        </div>
+                        <span class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                            <%= support.formation_nom %>
+                        </span>
+                    </div>
+
+                    <h3 class="font-bold text-lg mb-2 text-gray-800"><%= support.titre %></h3>
+
+                    <% if (support.description) { %>
+                        <p class="text-gray-600 text-sm mb-3"><%= support.description %></p>
+                    <% } %>
+
+                    <% if (support.categorie) { %>
+                        <p class="text-xs text-gray-500 mb-3">
+                            <i class="bi bi-tag"></i> <%= support.categorie %>
+                        </p>
+                    <% } %>
+
+                    <!-- Information sur le fournisseur -->
+                    <div class="mb-4 pb-3 border-b">
+                        <% if (support.formateur_role === 'admin') { %>
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
+                                    <i class="bi bi-shield-check text-white text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">Ajouté par</p>
+                                    <p class="text-sm font-semibold text-blue-600">Capdeveo</p>
+                                </div>
+                            </div>
+                        <% } else { %>
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+                                    <i class="bi bi-person-circle text-white text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">Ajouté par votre formateur</p>
+                                    <p class="text-sm font-semibold text-green-600"><%= support.formateur_prenom %> <%= support.formateur_nom %></p>
+                                </div>
+                            </div>
+                        <% } %>
+                    </div>
+
+                    <% if (support.type === 'lien') { %>
+                        <a href="<%= support.lien_externe %>" target="_blank"
+                           class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition">
+                            <i class="bi bi-box-arrow-up-right"></i> Ouvrir le lien
+                        </a>
+                    <% } else { %>
+                        <a href="<%= support.fichier_url %>" target="_blank"
+                           class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition">
+                            <i class="bi bi-download"></i> Télécharger
+                        </a>
+                    <% } %>
+
+                    <p class="text-xs text-gray-400 text-center mt-2">
+                        Ajouté le <%= new Date(support.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) %>
+                    </p>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-folder-x text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-600 text-lg font-medium">Aucun support disponible pour le moment</p>
+            <p class="text-sm text-gray-500 mt-2">Les supports de vos formations apparaîtront ici</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

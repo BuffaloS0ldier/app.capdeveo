@@ -1,0 +1,110 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-12 max-w-4xl">
+    <h1 class="text-4xl font-bold text-capdeveo-blue mb-8"><i class="bi bi-file-text"></i> Mentions Légales</h1>
+
+    <div class="bg-white rounded-lg shadow-lg p-8 space-y-6">
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">1. Éditeur du site</h2>
+            <p class="text-gray-700">
+                Le site <strong>app.capdeveo.fr</strong> est édité par :<br><br>
+                <strong>CAPDEVEO</strong><br>
+                Société à Responsabilité Limitée (SARL)<br>
+                Capital social : 4 000 €<br>
+                Siège social : 81 rue Réaumur, 75002 Paris<br>
+                SIREN : 512 165 408<br>
+                SIRET : 512 165 408 00026<br>
+                RCS Paris : 512 165 408<br>
+                TVA Intracommunautaire : FR37512165408<br>
+                Téléphone : 01 39 95 10 01<br>
+                Email : <a href="mailto:formation@capdeveo.fr" class="text-capdeveo-blue hover:underline">formation@capdeveo.fr</a>
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">2. Directeur de la publication</h2>
+            <p class="text-gray-700">
+                La directrice de la publication est : <strong>Geneviève Sanchez</strong><br>
+                En sa qualité de représentante légale de la société CAPDEVEO.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">3. Hébergement</h2>
+            <p class="text-gray-700">
+                Le site est hébergé par :<br><br>
+                <strong>LWS</strong><br>
+                4 Rue Galvani – 75017 Paris<br>
+                RCS Paris B 450 453 881<br>
+                Site web : <a href="https://www.lws.fr" target="_blank" class="text-capdeveo-blue hover:underline">www.lws.fr</a>
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">4. Propriété intellectuelle</h2>
+            <p class="text-gray-700">
+                L'ensemble de ce site relève de la législation française et internationale sur le droit d'auteur et la propriété intellectuelle.
+                Tous les droits de reproduction sont réservés, y compris pour les documents téléchargeables et les représentations iconographiques et photographiques.
+            </p>
+            <p class="text-gray-700 mt-4">
+                La reproduction de tout ou partie de ce site sur un support électronique quel qu'il soit est formellement interdite
+                sauf autorisation expresse du directeur de la publication.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">5. Protection des données personnelles</h2>
+            <p class="text-gray-700">
+                Conformément à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés,
+                modifiée par la loi n°2004-801 du 6 août 2004, et au Règlement Général sur la Protection des Données (RGPD)
+                du 27 avril 2016, vous disposez d'un droit d'accès, de rectification, de suppression et d'opposition aux données personnelles vous concernant.
+            </p>
+            <p class="text-gray-700 mt-4">
+                Pour exercer ces droits, vous pouvez nous contacter à l'adresse :
+                <a href="mailto:formation@capdeveo.fr" class="text-capdeveo-blue hover:underline">formation@capdeveo.fr</a>
+            </p>
+            <p class="text-gray-700 mt-4">
+                Pour plus d'informations sur la gestion de vos données personnelles, consultez notre
+                <a href="/politique-confidentialite" class="text-capdeveo-blue hover:underline font-semibold">Politique de Confidentialité</a>.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">6. Cookies</h2>
+            <p class="text-gray-700">
+                Ce site utilise des cookies essentiels au bon fonctionnement de la plateforme, notamment pour la gestion des sessions utilisateurs.
+                En utilisant ce site, vous acceptez l'utilisation de ces cookies techniques nécessaires.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">7. Crédits</h2>
+            <p class="text-gray-700">
+                Conception et développement : CAPDEVEO<br>
+                Graphisme et charte graphique : CAPDEVEO
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">8. Contact</h2>
+            <p class="text-gray-700">
+                Pour toute question concernant ces mentions légales, vous pouvez nous contacter :<br><br>
+                Par email : <a href="mailto:formation@capdeveo.fr" class="text-capdeveo-blue hover:underline">formation@capdeveo.fr</a><br>
+                Par téléphone : 01 39 95 10 01<br>
+                Par courrier : 81 rue Réaumur, 75002 Paris
+            </p>
+        </section>
+
+        <p class="text-sm text-gray-500 mt-8 pt-6 border-t border-gray-200">
+            Dernière mise à jour : <%= new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) %>
+        </p>
+    </div>
+
+    <div class="mt-8 text-center">
+        <a href="javascript:history.back()" class="inline-block bg-capdeveo-blue text-white px-6 py-3 rounded-lg hover:bg-opacity-90 transition">
+            <i class="bi bi-arrow-left"></i> Retour
+        </a>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

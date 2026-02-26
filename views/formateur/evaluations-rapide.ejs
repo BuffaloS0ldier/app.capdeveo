@@ -1,0 +1,303 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/formateur/evaluations" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour aux evaluations
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-lightning-charge-fill text-capdeveo-yellow"></i> Evaluation rapide
+            </h1>
+            <p class="text-gray-600 mt-1">Formation: <strong><%= formation.nom %></strong></p>
+        </div>
+    </div>
+
+    <!-- Encart d'aide collapsible -->
+    <details class="bg-blue-50 border border-blue-200 rounded-lg mb-6">
+        <summary class="px-4 py-3 text-blue-800 text-sm font-medium cursor-pointer">
+            <i class="bi bi-info-circle-fill"></i> Comment utiliser le mode rapide ?
+        </summary>
+        <div class="px-4 pb-3 text-blue-700 text-sm">
+            <ul class="list-disc ml-4 space-y-1">
+                <li>Evaluez chaque stagiaire rapidement avec le slider de note et les boutons de statut</li>
+                <li>Utilisez les templates de commentaires pour gagner du temps</li>
+                <li>Cliquez sur "Valider et suivant" pour passer automatiquement au stagiaire suivant</li>
+                <li>Les evaluations sont sauvegardees immediatement via AJAX</li>
+            </ul>
+        </div>
+    </details>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+
+        <!-- Barre de progression -->
+        <%
+            var totalEvalues = inscriptions.filter(function(i) { return !!evaluationsMap[i.id]; }).length;
+            var pct = inscriptions.length > 0 ? Math.round((totalEvalues / inscriptions.length) * 100) : 0;
+        %>
+        <div class="bg-white rounded-lg shadow p-4 mb-6">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm font-medium text-gray-600">Progression</span>
+                <span id="progressText" class="text-sm font-bold text-capdeveo-blue"><%= totalEvalues %>/<%= inscriptions.length %> evalues (<%= pct %>%)</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-3">
+                <div id="progressBar" class="bg-capdeveo-blue h-3 rounded-full transition-all duration-300" style="width: <%= pct %>%"></div>
+            </div>
+        </div>
+
+        <!-- Navigation stagiaires -->
+        <div class="flex gap-2 mb-6 overflow-x-auto pb-2">
+            <% inscriptions.forEach(function(insc, idx) {
+                var hasEval = !!evaluationsMap[insc.id];
+            %>
+                <button onclick="goToStagiaire(<%= idx %>)"
+                        class="stagiaire-nav-btn flex-shrink-0 px-3 py-2 rounded-lg text-sm font-medium border transition
+                        <%= hasEval ? 'bg-green-50 border-green-300 text-green-700' : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400' %>"
+                        data-index="<%= idx %>">
+                    <%= insc.stagiaire.prenom.charAt(0) %><%= insc.stagiaire.nom.charAt(0) %>
+                </button>
+            <% }); %>
+        </div>
+
+        <!-- Cards stagiaires -->
+        <% inscriptions.forEach(function(insc, idx) {
+            var existingEval = evaluationsMap[insc.id] || {};
+        %>
+            <div class="stagiaire-card bg-white rounded-lg shadow-lg p-6 mb-6 <%= idx > 0 ? 'hidden' : '' %>" data-index="<%= idx %>" data-inscription-id="<%= insc.id %>">
+
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800"><%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %></h2>
+                        <p class="text-sm text-gray-500"><%= insc.stagiaire.email %></p>
+                    </div>
+                    <span class="text-sm text-gray-400"><%= idx + 1 %>/<%= inscriptions.length %></span>
+                </div>
+
+                <!-- Slider note -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Note globale /20</label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" min="0" max="20" step="0.5" value="<%= existingEval.note_globale || 10 %>"
+                               class="note-slider flex-1 h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                               oninput="this.nextElementSibling.textContent = this.value + '/20'">
+                        <span class="text-2xl font-bold text-capdeveo-blue w-20 text-center"><%= existingEval.note_globale || 10 %>/20</span>
+                    </div>
+                </div>
+
+                <!-- Boutons statut -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Statut global</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button type="button" class="statut-btn py-3 px-4 rounded-lg font-bold text-center border-2 transition
+                            <%= existingEval.statut === 'acquis' ? 'bg-green-100 border-green-500 text-green-700' : 'bg-white border-gray-300 text-gray-600 hover:border-green-400' %>"
+                                data-statut="acquis" onclick="selectStatut(this)">
+                            Acquis
+                        </button>
+                        <button type="button" class="statut-btn py-3 px-4 rounded-lg font-bold text-center border-2 transition
+                            <%= existingEval.statut === 'partiel' ? 'bg-orange-100 border-orange-500 text-orange-700' : 'bg-white border-gray-300 text-gray-600 hover:border-orange-400' %>"
+                                data-statut="partiel" onclick="selectStatut(this)">
+                            Partiel
+                        </button>
+                        <button type="button" class="statut-btn py-3 px-4 rounded-lg font-bold text-center border-2 transition
+                            <%= existingEval.statut === 'non_acquis' ? 'bg-red-100 border-red-500 text-red-700' : 'bg-white border-gray-300 text-gray-600 hover:border-red-400' %>"
+                                data-statut="non_acquis" onclick="selectStatut(this)">
+                            Non acquis
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Templates commentaires -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Commentaire</label>
+                    <div class="mb-2">
+                        <select class="template-select w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" onchange="insertTemplate(this)">
+                            <option value="">-- Inserer un template --</option>
+                            <% var cats = { excellent: 'Excellent', bon: 'Bon', moyen: 'Moyen', insuffisant: 'Insuffisant' };
+                               Object.keys(cats).forEach(function(cat) {
+                                   var catTemplates = templates.filter(function(t) { return t.categorie === cat; });
+                                   if (catTemplates.length > 0) { %>
+                                        <optgroup label="<%= cats[cat] %>">
+                                            <% catTemplates.forEach(function(t) { %>
+                                                <option value="<%= t.texte %>"><%= t.texte.substring(0, 60) %><%= t.texte.length > 60 ? '...' : '' %></option>
+                                            <% }); %>
+                                        </optgroup>
+                            <%     }
+                               }); %>
+                        </select>
+                    </div>
+                    <textarea class="commentaire-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" rows="3"
+                              placeholder="Commentaire sur l'evaluation..."><%= existingEval.commentaire || '' %></textarea>
+                </div>
+
+                <!-- Objectifs detail (depliable) -->
+                <% if (objectifs && objectifs.length > 0) { %>
+                    <details class="mb-6">
+                        <summary class="text-sm font-medium text-gray-600 cursor-pointer hover:text-gray-800">
+                            <i class="bi bi-list-check"></i> Detail par objectif (<%= objectifs.length %>)
+                        </summary>
+                        <div class="mt-3 space-y-2">
+                            <%
+                                var objEvals = {};
+                                if (existingEval.objectifs_evals) {
+                                    existingEval.objectifs_evals.forEach(function(oe) {
+                                        if (oe && oe.objectif_id) objEvals[oe.objectif_id] = oe;
+                                    });
+                                }
+                                objectifs.forEach(function(obj) {
+                                    var oe = objEvals[obj.id] || {};
+                            %>
+                                <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg obj-row" data-objectif-id="<%= obj.id %>">
+                                    <span class="flex-1 text-sm text-gray-700"><%= obj.titre %></span>
+                                    <select class="obj-statut px-2 py-1 border border-gray-300 rounded text-xs">
+                                        <option value="">-</option>
+                                        <option value="acquis" <%= oe.statut === 'acquis' ? 'selected' : '' %>>Acquis</option>
+                                        <option value="en_cours" <%= oe.statut === 'en_cours' ? 'selected' : '' %>>En cours</option>
+                                        <option value="non_acquis" <%= oe.statut === 'non_acquis' ? 'selected' : '' %>>Non acquis</option>
+                                    </select>
+                                </div>
+                            <% }); %>
+                        </div>
+                    </details>
+                <% } %>
+
+                <!-- Boutons navigation -->
+                <div class="flex justify-between items-center">
+                    <button onclick="goToStagiaire(<%= idx - 1 %>)" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition <%= idx === 0 ? 'invisible' : '' %>">
+                        <i class="bi bi-arrow-left"></i> Precedent
+                    </button>
+                    <button onclick="validerEtSuivant(<%= idx %>)" class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition">
+                        <i class="bi bi-check-lg"></i> Valider et suivant
+                    </button>
+                    <button onclick="goToStagiaire(<%= idx + 1 %>)" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition <%= idx === inscriptions.length - 1 ? 'invisible' : '' %>">
+                        Suivant <i class="bi bi-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        <% }); %>
+
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <p class="text-gray-600">Aucun stagiaire dans cette formation.</p>
+        </div>
+    <% } %>
+</div>
+
+<script>
+var currentIndex = 0;
+var startTimes = {};
+
+function goToStagiaire(index) {
+    var cards = document.querySelectorAll('.stagiaire-card');
+    if (index < 0 || index >= cards.length) return;
+
+    cards.forEach(function(c) { c.classList.add('hidden'); });
+    cards[index].classList.remove('hidden');
+    currentIndex = index;
+
+    // Track time
+    if (!startTimes[index]) startTimes[index] = Date.now();
+
+    // Highlight nav
+    document.querySelectorAll('.stagiaire-nav-btn').forEach(function(btn, i) {
+        if (i === index) {
+            btn.classList.add('ring-2', 'ring-capdeveo-blue');
+        } else {
+            btn.classList.remove('ring-2', 'ring-capdeveo-blue');
+        }
+    });
+}
+
+function selectStatut(btn) {
+    var card = btn.closest('.stagiaire-card');
+    card.querySelectorAll('.statut-btn').forEach(function(b) {
+        b.className = b.className.replace(/bg-\w+-100|border-\w+-500|text-\w+-700/g, '');
+        b.classList.add('bg-white', 'border-gray-300', 'text-gray-600');
+    });
+    var colors = { acquis: ['bg-green-100', 'border-green-500', 'text-green-700'], partiel: ['bg-orange-100', 'border-orange-500', 'text-orange-700'], non_acquis: ['bg-red-100', 'border-red-500', 'text-red-700'] };
+    var c = colors[btn.dataset.statut];
+    if (c) {
+        btn.classList.remove('bg-white', 'border-gray-300', 'text-gray-600');
+        btn.classList.add(c[0], c[1], c[2]);
+    }
+}
+
+function insertTemplate(select) {
+    if (!select.value) return;
+    var card = select.closest('.stagiaire-card');
+    card.querySelector('.commentaire-input').value = select.value;
+    select.value = '';
+}
+
+async function validerEtSuivant(index) {
+    var card = document.querySelectorAll('.stagiaire-card')[index];
+    var inscriptionId = card.dataset.inscriptionId;
+    var noteSlider = card.querySelector('.note-slider');
+    var activeStatut = card.querySelector('.statut-btn.bg-green-100, .statut-btn.bg-orange-100, .statut-btn.bg-red-100');
+    var commentaire = card.querySelector('.commentaire-input').value.trim();
+    var duree = startTimes[index] ? Math.round((Date.now() - startTimes[index]) / 1000) : null;
+
+    if (!activeStatut) {
+        alert('Veuillez selectionner un statut.');
+        return;
+    }
+
+    // Collecte objectifs
+    var objectifs_evals = [];
+    card.querySelectorAll('.obj-row').forEach(function(row) {
+        var objId = row.dataset.objectifId;
+        var statutSelect = row.querySelector('.obj-statut');
+        if (statutSelect.value) {
+            objectifs_evals.push({ objectif_id: objId, statut: statutSelect.value });
+        }
+    });
+
+    var data = {
+        inscription_id: inscriptionId,
+        note_globale: noteSlider.value,
+        statut: activeStatut.dataset.statut,
+        commentaire: commentaire,
+        objectifs_evals: objectifs_evals,
+        duree_saisie_secondes: duree
+    };
+
+    try {
+        var response = await fetch('/formateur/evaluations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        var result = await response.json();
+        if (result.success) {
+            // Update nav button
+            var navBtn = document.querySelectorAll('.stagiaire-nav-btn')[index];
+            navBtn.classList.remove('bg-white', 'border-gray-300', 'text-gray-700');
+            navBtn.classList.add('bg-green-50', 'border-green-300', 'text-green-700');
+
+            // Update progress
+            var totalDone = document.querySelectorAll('.stagiaire-nav-btn.bg-green-50').length;
+            var total = document.querySelectorAll('.stagiaire-nav-btn').length;
+            var pctDone = Math.round((totalDone / total) * 100);
+            document.getElementById('progressText').textContent = totalDone + '/' + total + ' evalues (' + pctDone + '%)';
+            document.getElementById('progressBar').style.width = pctDone + '%';
+
+            // Go to next
+            if (index < total - 1) {
+                goToStagiaire(index + 1);
+            }
+        } else {
+            alert('Erreur: ' + (result.error || 'Echec'));
+        }
+    } catch (e) {
+        alert('Erreur de connexion');
+    }
+}
+
+// Init
+goToStagiaire(0);
+</script>
+
+<%- include('../partials/footer') %>

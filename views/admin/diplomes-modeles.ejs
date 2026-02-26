@@ -1,0 +1,194 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-award"></i> Gestion des modèles de diplômes</h1>
+
+    <% if (success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Zone d'upload avec drag & drop -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un modèle de diplôme</h2>
+
+        <form action="/admin/diplomes-modeles" method="POST" enctype="multipart/form-data" id="uploadForm">
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Formation *</label>
+                <select name="formation_id" required class="w-full px-3 py-2 border rounded-lg">
+                    <option value="">Sélectionnez une formation</option>
+                    <% formations.forEach(formation => { %>
+                        <option value="<%= formation.id %>"><%= formation.nom %></option>
+                    <% }); %>
+                </select>
+            </div>
+
+            <!-- Zone de drag & drop -->
+            <div id="dropZone" class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center transition-all duration-200 hover:border-blue-500 hover:bg-blue-50 cursor-pointer">
+                <i class="bi bi-cloud-upload text-5xl text-gray-400 mb-3"></i>
+                <p class="text-gray-600 mb-2">Glissez-déposez un fichier PDF ici</p>
+                <p class="text-gray-500 text-sm mb-4">ou</p>
+                <label for="fichier" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg cursor-pointer inline-block">
+                    Parcourir...
+                </label>
+                <input type="file" id="fichier" name="fichier" accept=".pdf" class="hidden" required>
+                <p class="text-xs text-gray-500 mt-4">Format accepté : PDF uniquement</p>
+            </div>
+
+            <!-- Aperçu du fichier sélectionné -->
+            <div id="filePreview" class="hidden mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <i class="bi bi-file-pdf text-red-600 text-3xl"></i>
+                        <div>
+                            <p id="fileName" class="font-semibold text-gray-800"></p>
+                            <p id="fileSize" class="text-sm text-gray-600"></p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="removeFile()" class="text-red-600 hover:text-red-800">
+                        <i class="bi bi-x-circle text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
+                <i class="bi bi-upload"></i> Enregistrer le modèle
+            </button>
+        </form>
+    </div>
+
+    <!-- Liste des modèles existants -->
+    <div class="bg-white rounded-lg shadow-lg p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">Modèles de diplômes existants</h2>
+
+        <% if (modeles && modeles.length > 0) { %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <% modeles.forEach(modele => { %>
+                    <div class="border rounded-lg p-4 <%= modele.actif ? 'border-green-300 bg-green-50' : 'border-gray-300 bg-gray-50' %>">
+                        <div class="flex items-start justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <i class="bi bi-file-pdf text-red-600 text-3xl"></i>
+                                <div>
+                                    <h3 class="font-bold text-gray-800"><%= modele.formation.nom %></h3>
+                                    <% if (modele.actif) { %>
+                                        <span class="text-xs px-2 py-1 bg-green-200 text-green-800 rounded-full">Actif</span>
+                                    <% } else { %>
+                                        <span class="text-xs px-2 py-1 bg-gray-200 text-gray-800 rounded-full">Inactif</span>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="text-sm text-gray-600 mb-3 truncate"><%= modele.nom_fichier %></p>
+                        <p class="text-xs text-gray-500 mb-3">
+                            <i class="bi bi-calendar"></i> <%= new Date(modele.created_at).toLocaleDateString('fr-FR') %>
+                        </p>
+
+                        <div class="flex gap-2">
+                            <a href="<%= modele.fichier_url %>" target="_blank"
+                               class="flex-1 text-center bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-sm">
+                                <i class="bi bi-eye"></i> Voir
+                            </a>
+                            <form action="/admin/diplomes-modeles/<%= modele.id %>/delete" method="POST" class="inline">
+                                <button type="submit"
+                                        onclick="return confirm('Supprimer ce modèle ?')"
+                                        class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } else { %>
+            <div class="text-center py-8">
+                <i class="bi bi-inbox text-gray-400 text-5xl mb-3"></i>
+                <p class="text-gray-600">Aucun modèle de diplôme pour le moment</p>
+                <p class="text-gray-500 text-sm">Commencez par ajouter un modèle ci-dessus</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fichier');
+const filePreview = document.getElementById('filePreview');
+const fileName = document.getElementById('fileName');
+const fileSize = document.getElementById('fileSize');
+
+// Drag & Drop events
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, preventDefaults, false);
+});
+
+function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+}
+
+['dragenter', 'dragover'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+        dropZone.classList.add('border-blue-500', 'bg-blue-100');
+    }, false);
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+        dropZone.classList.remove('border-blue-500', 'bg-blue-100');
+    }, false);
+});
+
+// Handle dropped files
+dropZone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+
+    if (files.length > 0) {
+        fileInput.files = files;
+        displayFileInfo(files[0]);
+    }
+}, false);
+
+// Handle click to upload
+dropZone.addEventListener('click', () => {
+    fileInput.click();
+});
+
+// Handle file selection via input
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        displayFileInfo(e.target.files[0]);
+    }
+});
+
+function displayFileInfo(file) {
+    fileName.textContent = file.name;
+    fileSize.textContent = formatFileSize(file.size);
+    filePreview.classList.remove('hidden');
+    dropZone.classList.add('border-green-500', 'bg-green-50');
+}
+
+function removeFile() {
+    fileInput.value = '';
+    filePreview.classList.add('hidden');
+    dropZone.classList.remove('border-green-500', 'bg-green-50');
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+}
+</script>
+
+<%- include('../partials/footer') %>

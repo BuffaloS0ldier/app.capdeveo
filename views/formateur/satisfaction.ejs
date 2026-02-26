@@ -1,0 +1,165 @@
+<%- include('../partials/header', { user }) %>
+
+<style>
+    .star-rating { display: inline-flex; gap: 4px; direction: rtl; }
+    .star-rating input { display: none; }
+    .star-rating label {
+        font-size: 1.75rem; color: #d1d5db; cursor: pointer; transition: color 0.15s ease;
+    }
+    .star-rating label:hover,
+    .star-rating label:hover ~ label,
+    .star-rating input:checked ~ label {
+        color: #FDBD43;
+    }
+</style>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/formateur/dashboard" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour au tableau de bord
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-star text-capdeveo-yellow"></i> Questionnaire de satisfaction
+            </h1>
+            <p class="text-gray-600 mt-1">
+                Formation: <strong><%= inscription.formation.nom %></strong> -
+                Stagiaire: <%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>
+            </p>
+        </div>
+        <% if (satisfaction) { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">
+                Deja rempli
+            </span>
+        <% } %>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <%
+        var categories = [
+            { key: 'conditions_travail', label: 'Conditions de travail', icon: 'bi-building', desc: 'Locaux, equipements, confort de travail' },
+            { key: 'qualite_stagiaires', label: 'Qualite des stagiaires', icon: 'bi-people', desc: 'Motivation, niveau, implication des stagiaires' },
+            { key: 'support_capdeveo', label: 'Support Capdeveo', icon: 'bi-headset', desc: 'Accompagnement administratif, communication, reactivite' },
+            { key: 'materiel_pedagogique', label: 'Materiel pedagogique', icon: 'bi-journal-richtext', desc: 'Ressources, outils, supports mis a disposition' },
+            { key: 'organisation_generale', label: 'Organisation generale', icon: 'bi-gear', desc: 'Planning, coordination, logistique' }
+        ];
+    %>
+
+    <% categories.forEach(function(cat, idx) { %>
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-4">
+            <div class="flex items-start justify-between mb-3">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800">
+                        <i class="bi <%= cat.icon %>"></i> <%= cat.label %>
+                    </h2>
+                    <p class="text-sm text-gray-500"><%= cat.desc %></p>
+                </div>
+                <div class="star-rating" id="stars_<%= cat.key %>">
+                    <% for (var s = 5; s >= 1; s--) { %>
+                        <input type="radio" name="note_<%= cat.key %>" id="star_<%= cat.key %>_<%= s %>" value="<%= s %>"
+                               <%= satisfaction && satisfaction['note_' + cat.key] === s ? 'checked' : '' %>>
+                        <label for="star_<%= cat.key %>_<%= s %>"><i class="bi bi-star-fill"></i></label>
+                    <% } %>
+                </div>
+            </div>
+            <textarea id="commentaire_<%= cat.key %>" rows="2"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                      placeholder="Commentaire (optionnel)..."><%= satisfaction && satisfaction['commentaire_' + cat.key] ? satisfaction['commentaire_' + cat.key] : '' %></textarea>
+        </div>
+    <% }); %>
+
+    <!-- Commentaire global -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-4">
+        <h2 class="text-lg font-bold text-gray-800 mb-3">
+            <i class="bi bi-chat-dots"></i> Commentaire global
+        </h2>
+        <textarea id="commentaireGlobal" rows="4"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="Votre avis general sur cette formation..."><%= satisfaction && satisfaction.commentaire_global ? satisfaction.commentaire_global : '' %></textarea>
+    </div>
+
+    <!-- Suggestions -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-3">
+            <i class="bi bi-lightbulb"></i> Suggestions d'amelioration
+        </h2>
+        <textarea id="suggestions" rows="4"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="Vos suggestions pour ameliorer les prochaines sessions..."><%= satisfaction && satisfaction.suggestions_amelioration ? satisfaction.suggestions_amelioration : '' %></textarea>
+    </div>
+
+    <!-- Boutons -->
+    <div class="flex justify-between items-center">
+        <a href="/formateur/dashboard" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition">
+            Annuler
+        </a>
+        <button onclick="saveSatisfaction()" class="px-6 py-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white rounded-lg transition">
+            <i class="bi bi-save"></i> Enregistrer
+        </button>
+    </div>
+</div>
+
+<script>
+function showAlert(message, type) {
+    var container = document.getElementById('alertContainer');
+    container.innerHTML = '<div class="' + (type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800') + ' border px-4 py-3 rounded-lg mb-6 text-sm font-medium">' +
+        '<i class="bi bi-' + (type === 'success' ? 'check-circle-fill' : 'exclamation-circle-fill') + '"></i> ' + message + '</div>';
+    setTimeout(function() { container.innerHTML = ''; }, 5000);
+}
+
+function getStarValue(name) {
+    var checked = document.querySelector('input[name="' + name + '"]:checked');
+    return checked ? parseInt(checked.value) : null;
+}
+
+async function saveSatisfaction() {
+    var data = {
+        inscription_id: '<%= inscription.id %>',
+        note_conditions_travail: getStarValue('note_conditions_travail'),
+        commentaire_conditions_travail: document.getElementById('commentaire_conditions_travail').value.trim(),
+        note_qualite_stagiaires: getStarValue('note_qualite_stagiaires'),
+        commentaire_qualite_stagiaires: document.getElementById('commentaire_qualite_stagiaires').value.trim(),
+        note_support_capdeveo: getStarValue('note_support_capdeveo'),
+        commentaire_support_capdeveo: document.getElementById('commentaire_support_capdeveo').value.trim(),
+        note_materiel_pedagogique: getStarValue('note_materiel_pedagogique'),
+        commentaire_materiel_pedagogique: document.getElementById('commentaire_materiel_pedagogique').value.trim(),
+        note_organisation_generale: getStarValue('note_organisation_generale'),
+        commentaire_organisation_generale: document.getElementById('commentaire_organisation_generale').value.trim(),
+        commentaire_global: document.getElementById('commentaireGlobal').value.trim(),
+        suggestions_amelioration: document.getElementById('suggestions').value.trim()
+    };
+
+    // Verifier qu'au moins une note est remplie
+    if (!data.note_conditions_travail && !data.note_qualite_stagiaires && !data.note_support_capdeveo &&
+        !data.note_materiel_pedagogique && !data.note_organisation_generale) {
+        showAlert('Veuillez attribuer au moins une note.', 'error');
+        return;
+    }
+
+    try {
+        var response = await fetch('/formateur/satisfaction', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        var result = await response.json();
+
+        if (result.success) {
+            showAlert('Questionnaire de satisfaction enregistre avec succes !', 'success');
+            setTimeout(function() { window.location.href = '/formateur/dashboard'; }, 1500);
+        } else {
+            showAlert('Erreur: ' + (result.error || ''), 'error');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        showAlert('Erreur de connexion', 'error');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

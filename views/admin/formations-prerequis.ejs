@@ -1,0 +1,105 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/admin/formations" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour aux formations
+        </a>
+    </div>
+
+    <h1 class="text-2xl font-bold text-gray-800 mb-2">
+        <i class="bi bi-check2-square text-capdeveo-blue"></i> Prerequis de formation
+    </h1>
+    <p class="text-gray-600 mb-6">Formation: <strong><%= formation.nom %></strong></p>
+
+    <% if (success) { %>
+        <div class="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-6 text-sm">
+            <i class="bi bi-check-circle-fill"></i> <%= success %>
+        </div>
+    <% } %>
+    <% if (error) { %>
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg mb-6 text-sm">
+            <i class="bi bi-exclamation-circle-fill"></i> <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Formulaire ajout -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4">Ajouter un prerequis</h2>
+        <form action="/admin/formations/<%= formation.id %>/prerequis" method="POST" class="flex gap-3 items-end flex-wrap">
+            <div class="flex-1 min-w-64">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Question</label>
+                <input type="text" name="question" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue"
+                       placeholder="Ex: Connaissez-vous les bases de HTML/CSS ?">
+            </div>
+            <div>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="obligatoire" checked
+                           class="w-4 h-4 rounded border-gray-300 text-capdeveo-blue focus:ring-capdeveo-blue">
+                    <span class="text-sm text-gray-700">Obligatoire</span>
+                </label>
+            </div>
+            <button type="submit" class="bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-6 py-2 rounded-lg font-medium transition">
+                <i class="bi bi-plus-lg"></i> Ajouter
+            </button>
+        </form>
+    </div>
+
+    <!-- Liste prerequis existants -->
+    <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+        <% if (prerequis && prerequis.length > 0) { %>
+            <div class="divide-y divide-gray-100">
+                <% prerequis.forEach(function(pq, index) { %>
+                    <div class="px-6 py-4 flex justify-between items-center gap-4 hover:bg-gray-50 prerequis-item" data-id="<%= pq.id %>">
+                        <div class="flex items-center gap-3 flex-1">
+                            <span class="text-sm font-bold text-gray-400 w-8"><%= index + 1 %>.</span>
+                            <div class="flex-1">
+                                <p class="font-medium text-gray-800"><%= pq.question %></p>
+                                <div class="flex gap-2 mt-1">
+                                    <% if (pq.obligatoire) { %>
+                                        <span class="text-xs px-2 py-0.5 rounded bg-red-100 text-red-700">Obligatoire</span>
+                                    <% } else { %>
+                                        <span class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600">Optionnel</span>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="deletePrerequisQuestion('<%= pq.id %>')"
+                                class="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 transition">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                <% }); %>
+            </div>
+        <% } else { %>
+            <div class="p-8 text-center">
+                <i class="bi bi-clipboard-x text-4xl text-gray-400 mb-2"></i>
+                <p class="text-gray-500">Aucun prerequis defini pour cette formation.</p>
+                <p class="text-sm text-gray-400 mt-1">Ajoutez des questions ci-dessus pour definir les prerequis.</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<script>
+async function deletePrerequisQuestion(id) {
+    if (!confirm('Supprimer cette question prerequis ?')) return;
+
+    try {
+        var response = await fetch('/admin/formations/prerequis/' + id, { method: 'DELETE' });
+        var result = await response.json();
+        if (result.success) {
+            var item = document.querySelector('.prerequis-item[data-id="' + id + '"]');
+            if (item) item.remove();
+        } else {
+            alert('Erreur: ' + (result.error || 'Echec'));
+        }
+    } catch (e) {
+        alert('Erreur de connexion');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

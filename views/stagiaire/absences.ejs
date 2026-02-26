@@ -1,0 +1,216 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-calendar-x"></i> Mes absences</h1>
+
+    <% if (success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Statistiques -->
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm">Total</p>
+                    <p class="text-3xl font-bold text-gray-800"><%= stats.total %></p>
+                </div>
+                <i class="bi bi-calendar-x text-gray-300 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm">Justifiées</p>
+                    <p class="text-3xl font-bold text-green-600"><%= stats.justifiees %></p>
+                </div>
+                <i class="bi bi-check-circle text-green-300 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm">Non justifiées</p>
+                    <p class="text-3xl font-bold text-red-600"><%= stats.non_justifiees %></p>
+                </div>
+                <i class="bi bi-exclamation-triangle text-red-300 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm">Retards</p>
+                    <p class="text-3xl font-bold text-yellow-600"><%= stats.retards %></p>
+                </div>
+                <i class="bi bi-clock text-yellow-300 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm">Heures totales</p>
+                    <p class="text-3xl font-bold text-orange-600"><%= stats.total_heures.toFixed(1) %>h</p>
+                </div>
+                <i class="bi bi-hourglass text-orange-300 text-4xl"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertes -->
+    <% if (stats.non_justifiees > 0) { %>
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div class="flex items-start">
+                <i class="bi bi-exclamation-triangle text-red-600 text-xl mr-3 mt-1"></i>
+                <div>
+                    <h3 class="font-semibold text-red-900 mb-1">Absences non justifiées</h3>
+                    <p class="text-sm text-red-800">
+                        Vous avez <%= stats.non_justifiees %> absence(s) non justifiée(s).
+                        Merci de fournir un justificatif à votre formateur dans les plus brefs délais.
+                    </p>
+                </div>
+            </div>
+        </div>
+    <% } %>
+
+    <!-- Liste des absences -->
+    <% if (absences && absences.length > 0) { %>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formation</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Horaire</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Durée</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Motif</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Commentaire</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Justificatif</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    <% absences.forEach(absence => {
+                        const dateAbsence = new Date(absence.date_absence);
+                        const formattedDate = dateAbsence.toLocaleDateString('fr-FR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric'
+                        });
+
+                        let motifBadge = '';
+                        let motifText = '';
+                        let motifIcon = '';
+                        switch(absence.motif) {
+                            case 'justifiee':
+                                motifBadge = 'bg-green-100 text-green-800';
+                                motifText = 'Justifiée';
+                                motifIcon = 'bi-check-circle';
+                                break;
+                            case 'non_justifiee':
+                                motifBadge = 'bg-red-100 text-red-800';
+                                motifText = 'Non justifiée';
+                                motifIcon = 'bi-exclamation-triangle';
+                                break;
+                            case 'retard':
+                                motifBadge = 'bg-yellow-100 text-yellow-800';
+                                motifText = 'Retard';
+                                motifIcon = 'bi-clock';
+                                break;
+                            case 'maladie':
+                                motifBadge = 'bg-blue-100 text-blue-800';
+                                motifText = 'Maladie';
+                                motifIcon = 'bi-thermometer-half';
+                                break;
+                            default:
+                                motifBadge = 'bg-gray-100 text-gray-800';
+                                motifText = absence.motif;
+                                motifIcon = 'bi-question-circle';
+                        }
+                    %>
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                                <%= formattedDate %>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-gray-900"><%= absence.formation_nom %></div>
+                                <div class="text-sm text-gray-500">
+                                    Formateur : <%= absence.formateur_prenom %> <%= absence.formateur_nom %>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-600 text-sm">
+                                <% if (absence.heure_debut && absence.heure_fin) { %>
+                                    <%= absence.heure_debut %> - <%= absence.heure_fin %>
+                                <% } else { %>
+                                    <span class="text-gray-400">Non précisé</span>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="font-medium text-gray-900"><%= absence.duree_heures %>h</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium <%= motifBadge %>">
+                                    <i class="bi <%= motifIcon %> mr-1"></i>
+                                    <%= motifText %>
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-600">
+                                <%= absence.commentaire || '-' %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <% if (absence.justificatif_url) { %>
+                                    <a href="<%= absence.justificatif_url %>" target="_blank"
+                                       class="text-capdeveo-blue hover:underline inline-flex items-center">
+                                        <i class="bi bi-file-earmark-text mr-1"></i> Voir
+                                    </a>
+                                <% } else { %>
+                                    <% if (absence.motif === 'non_justifiee') { %>
+                                        <span class="text-red-500 text-sm">
+                                            <i class="bi bi-exclamation-circle"></i> À fournir
+                                        </span>
+                                    <% } else { %>
+                                        <span class="text-gray-400">-</span>
+                                    <% } %>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div class="flex items-start">
+                <i class="bi bi-info-circle text-blue-600 text-xl mr-3 mt-1"></i>
+                <div>
+                    <h3 class="font-semibold text-blue-900 mb-2">Justification des absences</h3>
+                    <p class="text-sm text-blue-800">
+                        Pour justifier une absence, contactez votre formateur et fournissez un justificatif
+                        (certificat médical, attestation, etc.) dans les 48 heures suivant l'absence.
+                    </p>
+                    <p class="text-sm text-blue-800 mt-2">
+                        <strong>Rappel :</strong> Un taux de présence minimum de 80% est requis pour valider votre formation.
+                    </p>
+                </div>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-check-circle text-green-300 text-6xl mb-4"></i>
+            <p class="text-gray-500 text-lg">Aucune absence enregistrée</p>
+            <p class="text-gray-400 mt-2">Vous avez une présence parfaite ! Continuez ainsi.</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

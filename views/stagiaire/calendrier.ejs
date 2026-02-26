@@ -1,0 +1,423 @@
+<%- include('../partials/header', { user }) %>
+
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css' rel='stylesheet' />
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/fr.global.min.js'></script>
+
+<style>
+    /* Styles personnalisés pour le calendrier */
+    #calendar {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .fc {
+        font-family: inherit;
+    }
+
+    .fc-toolbar-title {
+        font-size: 1.75rem !important;
+        font-weight: 700 !important;
+        color: #1f2937;
+    }
+
+    .fc .fc-button {
+        background-color: #3885C6 !important;
+        border-color: #3885C6 !important;
+        padding: 0.5rem 1rem !important;
+        text-transform: capitalize !important;
+        font-weight: 600 !important;
+        transition: all 0.2s !important;
+    }
+
+    .fc .fc-button:hover {
+        background-color: #2a6ba3 !important;
+        border-color: #2a6ba3 !important;
+        transform: translateY(-1px);
+    }
+
+    .fc .fc-button:disabled {
+        opacity: 0.5 !important;
+    }
+
+    .fc .fc-button-active {
+        background-color: #2a6ba3 !important;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.1) !important;
+    }
+
+    .fc-day-today {
+        background-color: #eff6ff !important;
+    }
+
+    .fc-event {
+        border: none !important;
+        padding: 4px 8px !important;
+        cursor: pointer !important;
+        transition: all 0.2s !important;
+    }
+
+    .fc-event:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1) !important;
+    }
+
+    .fc-daygrid-event-dot {
+        display: none !important;
+    }
+
+    .fc-event-title {
+        font-weight: 600 !important;
+    }
+
+    .fc-col-header-cell-cushion {
+        color: #374151 !important;
+        font-weight: 600 !important;
+        padding: 12px 0 !important;
+    }
+
+    .fc-daygrid-day-number {
+        color: #6b7280 !important;
+        font-weight: 500 !important;
+        padding: 8px !important;
+    }
+
+    /* Modal personnalisée */
+    .event-modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        animation: fadeIn 0.2s;
+    }
+
+    .event-modal-content {
+        background-color: white;
+        margin: 10% auto;
+        padding: 0;
+        border-radius: 12px;
+        width: 90%;
+        max-width: 500px;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        animation: slideIn 0.3s;
+    }
+
+    .event-modal-header {
+        background: linear-gradient(135deg, #3885C6 0%, #2a6ba3 100%);
+        color: white;
+        padding: 1.5rem;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .event-modal-body {
+        padding: 1.5rem;
+    }
+
+    .event-modal-footer {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid #e5e7eb;
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+    }
+
+    .modal-info-item {
+        display: flex;
+        align-items: start;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        background: #f9fafb;
+        border-radius: 8px;
+        margin-bottom: 0.75rem;
+    }
+
+    .modal-info-icon {
+        color: #3885C6;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .close-modal {
+        color: white;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+        line-height: 1;
+        transition: all 0.2s;
+    }
+
+    .close-modal:hover {
+        transform: scale(1.1);
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes slideIn {
+        from {
+            transform: translateY(-50px);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    /* Boutons */
+    .btn-primary {
+        background: linear-gradient(135deg, #3885C6 0%, #2a6ba3 100%);
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        border: none;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px rgba(56, 133, 198, 0.3);
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #6b7280;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        border: 2px solid #e5e7eb;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+        border-color: #d1d5db;
+        background: #f9fafb;
+    }
+</style>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2"><i class="bi bi-calendar"></i> Mon calendrier</h1>
+        <p class="text-gray-600">Consultez toutes vos formations et sessions à venir</p>
+    </div>
+
+    <div class="bg-white rounded-lg shadow-lg p-6">
+        <div id='calendar'></div>
+    </div>
+</div>
+
+<!-- Modal pour les détails de l'événement -->
+<div id="eventModal" class="event-modal">
+    <div class="event-modal-content">
+        <div class="event-modal-header">
+            <span class="close-modal" onclick="closeEventModal()">&times;</span>
+            <h2 class="text-2xl font-bold" id="modalTitle"></h2>
+        </div>
+        <div class="event-modal-body" id="modalBody">
+        </div>
+        <div class="event-modal-footer" id="modalFooter">
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('calendar');
+
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        locale: 'fr',
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,listWeek'
+        },
+        buttonText: {
+            today: 'Aujourd\'hui',
+            month: 'Mois',
+            week: 'Semaine',
+            day: 'Jour',
+            list: 'Liste'
+        },
+        height: 'auto',
+        aspectRatio: 1.8,
+        eventDisplay: 'block',
+        displayEventTime: false,
+        events: [
+            <% if (inscriptions && inscriptions.length > 0) { %>
+                <% let eventIndex = 0; %>
+                <% inscriptions.forEach((inscription) => { %>
+                    <% if (inscription.use_multiple_dates && inscription.dates_formation && inscription.dates_formation.length > 0) { %>
+                        <% inscription.dates_formation.forEach((date_info) => { %>
+                            <% if (eventIndex > 0) { %>,<% } %>
+                            {
+                                title: '<%= inscription.formation.nom %>',
+                                start: '<%= new Date(date_info.date_formation).toISOString().split('T')[0] %>',
+                                allDay: true,
+                                backgroundColor: '#3885C6',
+                                borderColor: '#3885C6',
+                                extendedProps: {
+                                    formateur: '<%= inscription.formateur.prenom %> <%= inscription.formateur.nom %>',
+                                    lien_meeting: '<%= inscription.lien_meeting || "" %>',
+                                    type: '<%= inscription.formation.type %>',
+                                    duree: '<%= inscription.formation.duree_heures %>',
+                                    heures_effectuees: '<%= inscription.heures_effectuees || 0 %>',
+                                    multipleDates: true,
+                                    dateStatus: '<%= date_info.statut || "planifie" %>'
+                                }
+                            }
+                            <% eventIndex++; %>
+                        <% }); %>
+                    <% } else if (inscription.date_debut) { %>
+                        <% if (eventIndex > 0) { %>,<% } %>
+                        {
+                            title: '<%= inscription.formation.nom %>',
+                            start: '<%= new Date(inscription.date_debut).toISOString().split('T')[0] %>',
+                            <% if (inscription.date_fin) { %>
+                            end: '<%= new Date(inscription.date_fin).toISOString().split('T')[0] %>',
+                            <% } %>
+                            allDay: true,
+                            backgroundColor: '#3885C6',
+                            borderColor: '#3885C6',
+                            extendedProps: {
+                                formateur: '<%= inscription.formateur.prenom %> <%= inscription.formateur.nom %>',
+                                lien_meeting: '<%= inscription.lien_meeting || "" %>',
+                                type: '<%= inscription.formation.type %>',
+                                duree: '<%= inscription.formation.duree_heures %>',
+                                heures_effectuees: '<%= inscription.heures_effectuees || 0 %>',
+                                multipleDates: false
+                            }
+                        }
+                        <% eventIndex++; %>
+                    <% } %>
+                <% }); %>
+            <% } %>
+        ],
+        eventClick: function(info) {
+            showEventModal(info.event);
+        },
+        eventMouseEnter: function(info) {
+            info.el.style.opacity = '0.8';
+        },
+        eventMouseLeave: function(info) {
+            info.el.style.opacity = '1';
+        }
+    });
+
+    calendar.render();
+});
+
+function showEventModal(event) {
+    const modal = document.getElementById('eventModal');
+    const title = document.getElementById('modalTitle');
+    const body = document.getElementById('modalBody');
+    const footer = document.getElementById('modalFooter');
+
+    // Titre
+    title.textContent = event.title;
+
+    // Corps
+    let bodyHTML = '';
+
+    // Formateur
+    bodyHTML += `
+        <div class="modal-info-item">
+            <i class="bi bi-person-video3 modal-info-icon"></i>
+            <div>
+                <div class="text-sm text-gray-500">Formateur</div>
+                <div class="font-semibold text-gray-800">${event.extendedProps.formateur}</div>
+            </div>
+        </div>
+    `;
+
+    // Dates
+    const dateDebut = event.start.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    const dateFin = event.end ? event.end.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    }) : null;
+
+    bodyHTML += `
+        <div class="modal-info-item">
+            <i class="bi bi-calendar-event modal-info-icon"></i>
+            <div>
+                <div class="text-sm text-gray-500">Période</div>
+                <div class="font-semibold text-gray-800">${dateDebut}</div>
+                ${dateFin ? `<div class="text-sm text-gray-600">au ${dateFin}</div>` : ''}
+            </div>
+        </div>
+    `;
+
+    // Type et durée
+    if (event.extendedProps.type || event.extendedProps.duree) {
+        bodyHTML += `
+            <div class="modal-info-item">
+                <i class="bi bi-info-circle modal-info-icon"></i>
+                <div>
+                    <div class="text-sm text-gray-500">Informations</div>
+                    <div class="font-semibold text-gray-800">
+                        ${event.extendedProps.type || ''}
+                        ${event.extendedProps.duree ? `- ${event.extendedProps.duree}h` : ''}
+                    </div>
+                    ${event.extendedProps.heures_effectuees ?
+                        `<div class="text-sm text-gray-600">${event.extendedProps.heures_effectuees}h effectuées</div>`
+                        : ''}
+                </div>
+            </div>
+        `;
+    }
+
+    body.innerHTML = bodyHTML;
+
+    // Footer
+    let footerHTML = '<button class="btn-secondary" onclick="closeEventModal()">Fermer</button>';
+
+    if (event.extendedProps.lien_meeting) {
+        footerHTML = `
+            <button class="btn-secondary" onclick="closeEventModal()">Fermer</button>
+            <button class="btn-primary" onclick="window.open('${event.extendedProps.lien_meeting}', '_blank')">
+                <i class="bi bi-camera-video"></i>
+                Rejoindre la visio
+            </button>
+        `;
+    }
+
+    footer.innerHTML = footerHTML;
+
+    // Afficher la modal
+    modal.style.display = 'block';
+}
+
+function closeEventModal() {
+    document.getElementById('eventModal').style.display = 'none';
+}
+
+// Fermer la modal en cliquant en dehors
+window.onclick = function(event) {
+    const modal = document.getElementById('eventModal');
+    if (event.target == modal) {
+        closeEventModal();
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,278 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-people"></i> Mes stagiaires</h1>
+
+    <% if (success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stagiaire</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formation</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Progression</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    <% inscriptions.forEach(inscription => { %>
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="font-medium text-gray-900"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></div>
+                                <% if (inscription.stagiaire.telephone) { %>
+                                    <div class="text-sm text-gray-500"><%= inscription.stagiaire.telephone %></div>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-500">
+                                <a href="mailto:<%= inscription.stagiaire.email %>" class="text-blue-600 hover:underline">
+                                    <%= inscription.stagiaire.email %>
+                                </a>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="font-medium text-gray-900"><%= inscription.formation.nom %></div>
+                                <div class="text-sm text-gray-500"><%= inscription.formation.type %> - <%= inscription.formation.duree_heures %>h</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <div class="w-24 bg-gray-200 rounded-full h-2 mr-2">
+                                        <div class="bg-green-600 h-2 rounded-full" style="width: <%= Math.round((inscription.heures_effectuees / inscription.formation.duree_heures) * 100) %>%"></div>
+                                    </div>
+                                    <span class="text-sm text-gray-600"><%= Math.round((inscription.heures_effectuees / inscription.formation.duree_heures) * 100) %>%</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1">
+                                    <%
+                                        const heuresTotal = inscription.heures_effectuees || 0;
+                                        const h = Math.floor(heuresTotal);
+                                        const m = Math.round((heuresTotal - h) * 60);
+                                    %>
+                                    <%= h %>h<%= m > 0 ? ' ' + m + 'min' : '' %> / <%= inscription.formation.duree_heures %>h
+                                    <button onclick="openProgressModal('<%= inscription.id %>', <%= inscription.heures_effectuees || 0 %>, <%= inscription.formation.duree_heures %>)"
+                                            class="ml-2 text-blue-600 hover:text-blue-800">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <% if (inscription.statut === 'en_cours') { %>
+                                    <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">En cours</span>
+                                <% } else if (inscription.statut === 'terminee') { %>
+                                    <span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Terminée</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">Abandonnée</span>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <% var qi = (qualiopiMap || {})[inscription.id] || { positionnement: null, entretien: null }; %>
+                                <div class="flex flex-wrap gap-1 mb-2">
+                                    <% if (qi.positionnement === 'complete') { %>
+                                        <span class="px-1.5 py-0.5 text-xs rounded bg-green-100 text-green-800" title="Positionnement complet"><i class="bi bi-check-circle-fill"></i> Pos.</span>
+                                    <% } else if (qi.positionnement === 'en_cours') { %>
+                                        <span class="px-1.5 py-0.5 text-xs rounded bg-orange-100 text-orange-800" title="Positionnement en cours"><i class="bi bi-clock"></i> Pos.</span>
+                                    <% } %>
+                                    <% if (qi.entretien === 'signe') { %>
+                                        <span class="px-1.5 py-0.5 text-xs rounded bg-green-100 text-green-800" title="Entretien signe"><i class="bi bi-check-circle-fill"></i> Ent.</span>
+                                    <% } else if (qi.entretien === 'brouillon') { %>
+                                        <span class="px-1.5 py-0.5 text-xs rounded bg-orange-100 text-orange-800" title="Entretien brouillon"><i class="bi bi-clock"></i> Ent.</span>
+                                    <% } %>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <a href="/formateur/evaluations/<%= inscription.id %>"
+                                       class="text-capdeveo-blue hover:text-capdeveo-blue-dark font-medium">
+                                        <i class="bi bi-clipboard-check"></i> Evaluer
+                                    </a>
+                                    <a href="/formateur/positionnement/<%= inscription.id %>"
+                                       class="text-purple-600 hover:text-purple-800">
+                                        <i class="bi bi-clipboard2-pulse"></i> Positionnement
+                                    </a>
+                                    <a href="/formateur/entretien/<%= inscription.id %>"
+                                       class="text-indigo-600 hover:text-indigo-800">
+                                        <i class="bi bi-chat-square-text"></i> Entretien
+                                    </a>
+                                    <% if (inscription.statut === 'terminee') { %>
+                                        <a href="/formateur/satisfaction/<%= inscription.id %>"
+                                           class="text-yellow-600 hover:text-yellow-800">
+                                            <i class="bi bi-star"></i> Satisfaction
+                                        </a>
+                                    <% } %>
+                                    <% if (inscription.lien_meeting) { %>
+                                        <a href="<%= inscription.lien_meeting %>" target="_blank"
+                                           class="text-green-600 hover:text-green-900">
+                                            <i class="bi bi-camera-video"></i> Visio
+                                        </a>
+                                    <% } %>
+                                    <a href="mailto:<%= inscription.stagiaire.email %>"
+                                       class="text-blue-600 hover:text-blue-900">
+                                        <i class="bi bi-envelope"></i> Email
+                                    </a>
+                                    <% if (inscription.statut === 'en_cours') { %>
+                                        <form action="/formateur/stagiaires/<%= inscription.id %>/terminer" method="POST" class="inline">
+                                            <button type="submit"
+                                                    onclick="return confirm('Marquer cette formation comme terminee ?')"
+                                                    class="text-orange-600 hover:text-orange-900">
+                                                <i class="bi bi-award"></i> Terminer
+                                            </button>
+                                        </form>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+            </svg>
+            <p class="text-gray-600">Vous n'avez aucun stagiaire pour le moment</p>
+        </div>
+    <% } %>
+</div>
+
+<!-- Modal de mise à jour de la progression -->
+<div id="progressModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-md shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold">Mettre à jour la progression</h3>
+            <button onclick="closeProgressModal()" class="text-gray-600 hover:text-gray-800">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <form id="progressForm" method="POST">
+            <input type="hidden" id="inscriptionId" name="inscriptionId">
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Temps effectué</label>
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <input type="number"
+                               id="heures"
+                               name="heures"
+                               min="0"
+                               max="999"
+                               required
+                               class="w-20 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span class="text-gray-600">h</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="number"
+                               id="minutes"
+                               name="minutes"
+                               min="0"
+                               max="59"
+                               required
+                               class="w-20 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span class="text-gray-600">min</span>
+                    </div>
+                    <span class="text-gray-500">/ <span id="heuresTotal"></span>h</span>
+                </div>
+                <p class="text-sm text-gray-500 mt-2">Progression : <span id="progressPercent" class="font-semibold text-blue-600">0%</span></p>
+            </div>
+            <input type="hidden" id="heures_effectuees" name="heures_effectuees">
+
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeProgressModal()"
+                        class="px-4 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentDuree = 0;
+
+function openProgressModal(inscriptionId, heuresActuelles, dureeTotal) {
+    currentDuree = dureeTotal;
+    document.getElementById('inscriptionId').value = inscriptionId;
+
+    // Convertir les heures décimales en heures et minutes
+    const heuresEntiere = Math.floor(heuresActuelles);
+    const minutes = Math.round((heuresActuelles - heuresEntiere) * 60);
+
+    document.getElementById('heures').value = heuresEntiere;
+    document.getElementById('minutes').value = minutes;
+    document.getElementById('heuresTotal').textContent = dureeTotal;
+
+    updateProgressFromInputs();
+
+    const form = document.getElementById('progressForm');
+    form.action = '/formateur/stagiaires/' + inscriptionId + '/progression';
+
+    document.getElementById('progressModal').classList.remove('hidden');
+}
+
+function closeProgressModal() {
+    document.getElementById('progressModal').classList.add('hidden');
+}
+
+// Convertir heures + minutes en décimal
+function convertToDecimal(heures, minutes) {
+    return parseFloat(heures) + (parseFloat(minutes) / 60);
+}
+
+// Mettre à jour la progression à partir des inputs
+function updateProgressFromInputs() {
+    const heures = parseInt(document.getElementById('heures').value) || 0;
+    const minutes = parseInt(document.getElementById('minutes').value) || 0;
+
+    const totalDecimal = convertToDecimal(heures, minutes);
+    document.getElementById('heures_effectuees').value = totalDecimal.toFixed(2);
+
+    updateProgressPercent(totalDecimal, currentDuree);
+}
+
+function updateProgressPercent(heures, total) {
+    const percent = total > 0 ? Math.round((heures / total) * 100) : 0;
+    document.getElementById('progressPercent').textContent = percent + '%';
+}
+
+// Mettre à jour le pourcentage en temps réel
+document.addEventListener('DOMContentLoaded', function() {
+    const heuresInput = document.getElementById('heures');
+    const minutesInput = document.getElementById('minutes');
+
+    if (heuresInput && minutesInput) {
+        heuresInput.addEventListener('input', updateProgressFromInputs);
+        minutesInput.addEventListener('input', updateProgressFromInputs);
+    }
+
+    // Avant de soumettre le formulaire, calculer le total
+    const form = document.getElementById('progressForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            updateProgressFromInputs(); // S'assurer que le champ caché est à jour
+        });
+    }
+});
+
+// Fermer la modal en cliquant en dehors
+window.onclick = function(event) {
+    const modal = document.getElementById('progressModal');
+    if (event.target === modal) {
+        closeProgressModal();
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

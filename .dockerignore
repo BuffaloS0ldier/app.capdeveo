@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log*
+.env
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+.pm2
+*.md
+.claude
+.well-known
+proxy_cache_dir

@@ -1,0 +1,205 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-yellow-50 flex items-center justify-center p-4">
+    <div class="max-w-3xl w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Stepper -->
+        <div class="bg-gray-50 px-6 py-4 border-b">
+            <div class="flex items-center justify-center gap-1">
+                <% for (let i = 1; i <= 6; i++) { %>
+                    <div class="flex items-center">
+                        <div id="step-dot-<%= i %>" class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 <%= i === 1 ? 'bg-capdeveo-blue text-white shadow-lg' : 'bg-gray-200 text-gray-500' %>">
+                            <%= i %>
+                        </div>
+                        <% if (i < 6) { %>
+                            <div id="step-line-<%= i %>" class="w-8 sm:w-14 h-1 mx-1 rounded transition-all duration-300 bg-gray-200"></div>
+                        <% } %>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+        <!-- Steps content -->
+        <div class="relative overflow-hidden" style="min-height: 420px;">
+            <!-- Step 1: Bienvenue -->
+            <div id="step-1" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 1; transform: translateX(0);">
+                <div class="w-20 h-20 bg-capdeveo-blue rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-hand-wave text-white text-3xl"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Bienvenue, <%= user.prenom %> !</h2>
+                <p class="text-gray-600 text-lg mb-2">Nous sommes ravis de vous accueillir sur <strong>Capdeveo</strong>.</p>
+                <p class="text-gray-500">Votre espace de formation en ligne. Suivez votre progression, signez vos presences et consultez vos supports en quelques clics.</p>
+            </div>
+
+            <!-- Step 2: Votre Dashboard -->
+            <div id="step-2" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 0; transform: translateX(100%); pointer-events: none;">
+                <div class="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-grid-1x2-fill text-white text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Votre Dashboard</h2>
+                <p class="text-gray-500 mb-5">Votre tableau de bord regroupe tout ce dont vous avez besoin.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg">
+                    <div class="bg-blue-50 rounded-xl p-4">
+                        <i class="bi bi-lightning-charge-fill text-capdeveo-blue text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Acces rapide</p>
+                        <p class="text-xs text-gray-500 mt-1">6 cartes pour naviguer en un clic</p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl p-4">
+                        <i class="bi bi-book-fill text-green-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Formation en cours</p>
+                        <p class="text-xs text-gray-500 mt-1">Voir votre formation et votre formateur</p>
+                    </div>
+                    <div class="bg-yellow-50 rounded-xl p-4">
+                        <i class="bi bi-bar-chart-line-fill text-yellow-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Progression</p>
+                        <p class="text-xs text-gray-500 mt-1">Suivez vos heures et jours effectues</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Presence -->
+            <div id="step-3" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 0; transform: translateX(100%); pointer-events: none;">
+                <div class="w-20 h-20 bg-yellow-500 rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-pen-fill text-white text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Presence</h2>
+                <p class="text-gray-500 mb-5">Signez votre presence chaque jour de formation directement depuis votre dashboard.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-sm">
+                    <div class="bg-yellow-50 rounded-xl p-4">
+                        <i class="bi bi-pencil-square text-yellow-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Feuille d'emargement</p>
+                        <p class="text-xs text-gray-500 mt-1">Dessinez votre signature sur la feuille du jour</p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl p-4">
+                        <i class="bi bi-calendar-check-fill text-green-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Taux de presence</p>
+                        <p class="text-xs text-gray-500 mt-1">Suivez votre taux de presence en temps reel</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Formation & Evaluations -->
+            <div id="step-4" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 0; transform: translateX(100%); pointer-events: none;">
+                <div class="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-mortarboard-fill text-white text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Formation & Evaluations</h2>
+                <p class="text-gray-500 mb-5">Consultez vos supports de cours et suivez vos evaluations.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg">
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <i class="bi bi-folder-fill text-emerald-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Supports</p>
+                        <p class="text-xs text-gray-500 mt-1">Fichiers et liens partages par votre formateur</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-xl p-4">
+                        <i class="bi bi-clipboard2-check-fill text-capdeveo-blue text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Evaluations</p>
+                        <p class="text-xs text-gray-500 mt-1">Consultez vos notes et competences validees</p>
+                    </div>
+                    <div class="bg-purple-50 rounded-xl p-4">
+                        <i class="bi bi-calendar3 text-purple-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Calendrier</p>
+                        <p class="text-xs text-gray-500 mt-1">Consultez les dates de votre formation</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 5: Diplomes & Aide -->
+            <div id="step-5" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 0; transform: translateX(100%); pointer-events: none;">
+                <div class="w-20 h-20 bg-purple-500 rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-award-fill text-white text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Diplomes & Aide</h2>
+                <p class="text-gray-500 mb-5">Recuperez vos certificats et obtenez de l'aide si besoin.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-sm">
+                    <div class="bg-amber-50 rounded-xl p-4">
+                        <i class="bi bi-file-earmark-arrow-down-fill text-amber-600 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Diplomes</p>
+                        <p class="text-xs text-gray-500 mt-1">Telechargez vos certificats une fois la formation terminee</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                        <i class="bi bi-life-preserver text-gray-500 text-2xl mb-2"></i>
+                        <p class="text-sm text-gray-700 font-medium">Besoin d'aide</p>
+                        <p class="text-xs text-gray-500 mt-1">Creez un ticket pour contacter l'equipe support</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 6: C'est parti -->
+            <div id="step-6" class="step-panel absolute inset-0 p-8 flex flex-col items-center justify-center text-center transition-all duration-500" style="opacity: 0; transform: translateX(100%); pointer-events: none;">
+                <div class="w-20 h-20 bg-capdeveo-yellow rounded-full flex items-center justify-center mb-6">
+                    <i class="bi bi-rocket-takeoff text-white text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">C'est parti !</h2>
+                <p class="text-gray-600 mb-8">Votre espace est pret. Bonne formation !</p>
+                <form action="/stagiaire/onboarding/complete" method="POST">
+                    <button type="submit" class="px-8 py-3 bg-capdeveo-blue text-white rounded-xl font-semibold text-lg hover:bg-blue-700 transition shadow-lg hover:shadow-xl">
+                        <i class="bi bi-arrow-right-circle mr-2"></i> Acceder a mon espace
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="px-8 py-4 border-t bg-gray-50 flex justify-between">
+            <button id="btn-prev" onclick="prevStep()" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition hidden">
+                <i class="bi bi-arrow-left mr-1"></i> Precedent
+            </button>
+            <div></div>
+            <button id="btn-next" onclick="nextStep()" class="px-6 py-2 bg-capdeveo-blue text-white rounded-lg hover:bg-blue-700 transition">
+                Suivant <i class="bi bi-arrow-right ml-1"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentStep = 1;
+const totalSteps = 6;
+
+function goToStep(step) {
+    const oldPanel = document.getElementById('step-' + currentStep);
+    const newPanel = document.getElementById('step-' + step);
+    const direction = step > currentStep ? 1 : -1;
+
+    oldPanel.style.opacity = '0';
+    oldPanel.style.transform = 'translateX(' + (-direction * 100) + '%)';
+    oldPanel.style.pointerEvents = 'none';
+
+    newPanel.style.transform = 'translateX(' + (direction * 100) + '%)';
+    newPanel.style.pointerEvents = 'auto';
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            newPanel.style.opacity = '1';
+            newPanel.style.transform = 'translateX(0)';
+        });
+    });
+
+    currentStep = step;
+
+    for (let i = 1; i <= totalSteps; i++) {
+        const dot = document.getElementById('step-dot-' + i);
+        if (i <= currentStep) {
+            dot.className = 'w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 bg-capdeveo-blue text-white shadow-lg';
+        } else {
+            dot.className = 'w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 bg-gray-200 text-gray-500';
+        }
+        if (i < totalSteps) {
+            const line = document.getElementById('step-line-' + i);
+            line.className = 'w-8 sm:w-14 h-1 mx-1 rounded transition-all duration-300 ' + (i < currentStep ? 'bg-capdeveo-blue' : 'bg-gray-200');
+        }
+    }
+
+    document.getElementById('btn-prev').classList.toggle('hidden', currentStep === 1);
+    document.getElementById('btn-next').classList.toggle('hidden', currentStep === totalSteps);
+}
+
+function nextStep() {
+    if (currentStep < totalSteps) goToStep(currentStep + 1);
+}
+
+function prevStep() {
+    if (currentStep > 1) goToStep(currentStep - 1);
+}
+</script>
+
+<%- include('../partials/footer') %>

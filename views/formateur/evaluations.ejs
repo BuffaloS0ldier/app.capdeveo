@@ -1,0 +1,245 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-8">
+        <a href="/formateur/stagiaires" class="text-capdeveo-blue hover:underline mb-4 inline-block">
+            <i class="bi bi-arrow-left"></i> Retour à mes stagiaires
+        </a>
+        <h1 class="text-3xl font-bold text-gray-800"><i class="bi bi-clipboard-check"></i> Évaluation des acquis</h1>
+        <p class="text-gray-600 mt-2">
+            Stagiaire: <span class="font-medium"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></span> -
+            Formation: <span class="font-medium"><%= inscription.formation.nom %></span>
+        </p>
+    </div>
+
+    <% if (success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6" role="alert">
+            <span class="block sm:inline"><%= success %></span>
+        </div>
+    <% } %>
+
+    <!-- Note globale + commentaire global -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">Evaluation globale</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Note globale /20</label>
+                <input type="number" id="noteGlobale" min="0" max="20" step="0.5"
+                       value="<%= evaluation ? evaluation.note_globale || '' : '' %>"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Statut global</label>
+                <select id="statutGlobal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
+                    <option value="en_cours" <%= evaluation && evaluation.statut === 'en_cours' ? 'selected' : '' %>>En cours</option>
+                    <option value="acquis" <%= evaluation && evaluation.statut === 'acquis' ? 'selected' : '' %>>Acquis</option>
+                    <option value="partiel" <%= evaluation && evaluation.statut === 'partiel' ? 'selected' : '' %>>Partiel</option>
+                    <option value="non_acquis" <%= evaluation && evaluation.statut === 'non_acquis' ? 'selected' : '' %>>Non acquis</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Commentaire global</label>
+                <input type="text" id="commentaireGlobal" value="<%= evaluation ? evaluation.commentaire || '' : '' %>"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue"
+                       placeholder="Commentaire general...">
+            </div>
+        </div>
+        <div class="mt-4 flex gap-3">
+            <button onclick="saveGlobalEval()" class="bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-4 py-2 rounded-lg text-sm">
+                <i class="bi bi-save"></i> Sauvegarder l'evaluation globale
+            </button>
+            <a href="/formateur/evaluations/synthese/<%= inscription.id %>"
+               class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm inline-flex items-center gap-1">
+                <i class="bi bi-graph-up"></i> Voir la synthese
+            </a>
+        </div>
+    </div>
+
+    <!-- Formulaire d'évaluation -->
+    <% if (objectifs && objectifs.length > 0) { %>
+        <div class="space-y-6">
+            <% objectifs.forEach((objectif, index) => {
+                const evaluation = evaluations[objectif.id] || {};
+            %>
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="mb-4">
+                        <h3 class="text-xl font-bold text-gray-800">
+                            <span class="text-capdeveo-blue">Objectif <%= index + 1 %>:</span> <%= objectif.titre %>
+                        </h3>
+                        <% if (objectif.description) { %>
+                            <p class="text-gray-600 mt-2"><%= objectif.description %></p>
+                        <% } %>
+                    </div>
+
+                    <form class="evaluation-form" data-inscription-id="<%= inscription.id %>" data-objectif-id="<%= objectif.id %>">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Statut d'acquisition -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">
+                                    Statut d'acquisition *
+                                </label>
+                                <div class="space-y-2">
+                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'acquis' ? 'border-green-500 bg-green-50' : 'border-gray-200' %>">
+                                        <input type="radio" name="statut_<%= objectif.id %>" value="acquis"
+                                               class="mr-3" <%= evaluation.statut === 'acquis' ? 'checked' : '' %> required>
+                                        <div>
+                                            <div class="font-medium text-green-700">✅ Acquis</div>
+                                            <div class="text-xs text-gray-600">Objectif maîtrisé</div>
+                                        </div>
+                                    </label>
+
+                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'en_cours' ? 'border-yellow-500 bg-yellow-50' : 'border-gray-200' %>">
+                                        <input type="radio" name="statut_<%= objectif.id %>" value="en_cours"
+                                               class="mr-3" <%= evaluation.statut === 'en_cours' ? 'checked' : '' %> required>
+                                        <div>
+                                            <div class="font-medium text-yellow-700">🔄 En cours d'acquisition</div>
+                                            <div class="text-xs text-gray-600">Objectif partiellement maîtrisé</div>
+                                        </div>
+                                    </label>
+
+                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'non_acquis' ? 'border-red-500 bg-red-50' : 'border-gray-200' %>">
+                                        <input type="radio" name="statut_<%= objectif.id %>" value="non_acquis"
+                                               class="mr-3" <%= evaluation.statut === 'non_acquis' ? 'checked' : '' %> required>
+                                        <div>
+                                            <div class="font-medium text-red-700">❌ Non acquis</div>
+                                            <div class="text-xs text-gray-600">Objectif non maîtrisé</div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Commentaire par objectif -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Commentaire (optionnel)
+                                    </label>
+                                    <textarea name="commentaire_<%= objectif.id %>"
+                                              rows="3"
+                                              placeholder="Ajoutez un commentaire sur l'évaluation de cet objectif..."
+                                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:border-transparent"><%= evaluation.commentaire || '' %></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Boutons -->
+                        <div class="mt-4 flex gap-3">
+                            <button type="submit"
+                                    class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2">
+                                <i class="bi bi-save"></i>
+                                <span class="btn-text">Enregistrer</span>
+                            </button>
+                            <% if (evaluation.id) { %>
+                                <span class="text-sm text-green-600 flex items-center">
+                                    <i class="bi bi-check-circle mr-1"></i> Deja evalue
+                                </span>
+                            <% } %>
+                        </div>
+                    </form>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-6 py-4 rounded-lg">
+            <p class="font-medium">
+                <i class="bi bi-exclamation-triangle"></i>
+                Aucun objectif pédagogique défini pour cette formation.
+            </p>
+            <p class="text-sm mt-2">
+                Veuillez d'abord créer les objectifs pédagogiques dans la section
+                <a href="/formateur/objectifs/<%= inscription.formation.id %>" class="underline font-medium">Gestion des objectifs</a>.
+            </p>
+        </div>
+    <% } %>
+</div>
+
+<script>
+// Gestion de la sauvegarde des évaluations en AJAX
+document.querySelectorAll('.evaluation-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const inscriptionId = form.dataset.inscriptionId;
+        const objectifId = form.dataset.objectifId;
+
+        const statut = form.querySelector(`input[name="statut_${objectifId}"]:checked`)?.value;
+        const commentaire = form.querySelector(`textarea[name="commentaire_${objectifId}"]`).value;
+
+        if (!statut) {
+            alert('Veuillez sélectionner un statut d\'acquisition');
+            return;
+        }
+
+        const btn = form.querySelector('button[type="submit"]');
+        const btnText = btn.querySelector('.btn-text');
+        const originalText = btnText.textContent;
+
+        btn.disabled = true;
+        btnText.textContent = 'Enregistrement...';
+
+        try {
+            const response = await fetch('/formateur/evaluations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    inscription_id: inscriptionId,
+                    objectif_id: objectifId,
+                    statut,
+                    commentaire
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                btnText.textContent = 'Enregistré !';
+                btn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                btn.classList.add('bg-green-500');
+
+                setTimeout(() => {
+                    btnText.textContent = originalText;
+                    btn.classList.remove('bg-green-500');
+                    btn.classList.add('bg-green-600', 'hover:bg-green-700');
+                    btn.disabled = false;
+                }, 2000);
+            } else {
+                throw new Error(data.error || 'Erreur lors de l\'enregistrement');
+            }
+        } catch (error) {
+            alert('Erreur: ' + error.message);
+            btnText.textContent = originalText;
+            btn.disabled = false;
+        }
+    });
+});
+
+// Save global evaluation
+async function saveGlobalEval() {
+    var data = {
+        inscription_id: '<%= inscription.id %>',
+        note_globale: document.getElementById('noteGlobale').value || null,
+        statut: document.getElementById('statutGlobal').value,
+        commentaire: document.getElementById('commentaireGlobal').value.trim()
+    };
+
+    try {
+        var response = await fetch('/formateur/evaluations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        var result = await response.json();
+        if (result.success) {
+            alert('Evaluation globale sauvegardee !');
+        } else {
+            alert('Erreur: ' + (result.error || 'Echec'));
+        }
+    } catch (e) {
+        alert('Erreur de connexion');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

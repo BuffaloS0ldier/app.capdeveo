@@ -1,0 +1,101 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <h1 class="text-3xl font-bold text-gray-800 mb-6">
+        <i class="bi bi-clipboard2-pulse text-capdeveo-blue"></i> Positionnements stagiaires
+    </h1>
+
+    <!-- Encart d'aide -->
+    <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg mb-6 text-sm">
+        <i class="bi bi-info-circle-fill"></i>
+        Consultez ici les auto-positionnements remplis par vos stagiaires avant le debut de leur formation.
+        Cela vous permet d'adapter votre pedagogie a leur niveau et leurs besoins.
+    </div>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Stagiaire</th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Formation</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">Statut test</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">Niveau moyen</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">Amenagement</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <% inscriptions.forEach(function(insc) { %>
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-8 h-8 rounded-full bg-capdeveo-blue text-white flex items-center justify-center font-bold text-xs">
+                                            <%= insc.stagiaire.prenom.charAt(0) %><%= insc.stagiaire.nom.charAt(0) %>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium text-gray-800 text-sm"><%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %></p>
+                                            <p class="text-xs text-gray-500"><%= insc.stagiaire.email %></p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-sm text-gray-700"><%= insc.formation.nom %></td>
+                                <td class="px-4 py-3 text-center">
+                                    <% if (insc.ap_statut === 'complet') { %>
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">Complete</span>
+                                    <% } else if (insc.ap_statut === 'brouillon') { %>
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">Brouillon</span>
+                                    <% } else { %>
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">Non fait</span>
+                                    <% } %>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <% if (insc.niveau_moyen) { %>
+                                        <span class="font-medium text-sm
+                                            <% if (insc.niveau_moyen >= 3) { %>text-green-600
+                                            <% } else if (insc.niveau_moyen >= 2) { %>text-yellow-600
+                                            <% } else { %>text-red-600<% } %>">
+                                            <%= insc.niveau_moyen %>/4
+                                        </span>
+                                    <% } else { %>
+                                        <span class="text-gray-400 text-sm">-</span>
+                                    <% } %>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <% if (insc.besoin_amenagement) { %>
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700" title="<%= insc.detail_amenagement || '' %>">
+                                            <i class="bi bi-universal-access"></i> Oui
+                                        </span>
+                                    <% } else if (insc.ap_id) { %>
+                                        <span class="text-gray-400 text-sm">Non</span>
+                                    <% } else { %>
+                                        <span class="text-gray-400 text-sm">-</span>
+                                    <% } %>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <% if (insc.ap_id) { %>
+                                        <a href="/formateur/positionnements/<%= insc.id %>"
+                                           class="text-capdeveo-blue hover:text-blue-800 text-sm font-medium">
+                                            <i class="bi bi-eye"></i> Voir
+                                        </a>
+                                    <% } else { %>
+                                        <span class="text-gray-400 text-sm">-</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-inbox text-6xl text-gray-400 mb-4"></i>
+            <p class="text-gray-600 text-lg">Aucun stagiaire assigne pour le moment.</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

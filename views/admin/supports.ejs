@@ -1,0 +1,480 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-gray-800"><i class="bi bi-file-earmark-text"></i> Supports de formation</h1>
+        <button onclick="openAddModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+            <i class="bi bi-file-earmark-arrow-up"></i> Ajouter un support
+        </button>
+    </div>
+
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <% if (supports && supports.length > 0) { %>
+            <% supports.forEach(support => { %>
+                <div class="bg-white rounded-lg shadow hover:shadow-lg transition p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="text-4xl">
+                            <% if (support.type === 'pdf') { %>
+                                <i class="bi bi-file-earmark-pdf text-red-600"></i>
+                            <% } else if (support.type === 'document') { %>
+                                <i class="bi bi-file-earmark-word text-blue-600"></i>
+                            <% } else if (support.type === 'video') { %>
+                                <i class="bi bi-camera-video text-purple-600"></i>
+                            <% } else if (support.type === 'image') { %>
+                                <i class="bi bi-file-earmark-image text-green-600"></i>
+                            <% } else if (support.type === 'lien') { %>
+                                <i class="bi bi-link-45deg text-teal-600"></i>
+                            <% } else { %>
+                                <i class="bi bi-paperclip text-gray-600"></i>
+                            <% } %>
+                        </div>
+                        <span class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                            <%= support.formation.nom %>
+                        </span>
+                    </div>
+
+                    <h3 class="font-bold text-lg mb-2"><%= support.titre %></h3>
+
+                    <% if (support.description) { %>
+                        <p class="text-gray-600 text-sm mb-3"><%= support.description %></p>
+                    <% } %>
+
+                    <% if (support.categorie) { %>
+                        <p class="text-xs text-gray-500 mb-3">
+                            <i class="bi bi-tag"></i> <%= support.categorie %>
+                        </p>
+                    <% } %>
+
+                    <!-- Information sur le créateur -->
+                    <div class="mb-4 pb-3 border-b">
+                        <% if (support.formateur_role === 'admin') { %>
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
+                                    <i class="bi bi-shield-check text-white text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">Ajouté par</p>
+                                    <p class="text-sm font-semibold text-blue-600">Capdeveo</p>
+                                </div>
+                            </div>
+                        <% } else { %>
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+                                    <i class="bi bi-person-circle text-white text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">Ajouté par le formateur</p>
+                                    <p class="text-sm font-semibold text-green-600"><%= support.formateur_prenom %> <%= support.formateur_nom %></p>
+                                </div>
+                            </div>
+                        <% } %>
+                    </div>
+
+                    <!-- Visibilité -->
+                    <div class="mb-4">
+                        <% if (support.visible_stagiaires) { %>
+                            <span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                                <i class="bi bi-eye"></i> Visible stagiaires
+                            </span>
+                        <% } else { %>
+                            <span class="text-xs bg-gray-100 text-gray-800 px-2 py-1 rounded">
+                                <i class="bi bi-eye-slash"></i> Non visible
+                            </span>
+                        <% } %>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex justify-between items-center pt-3 border-t">
+                        <% if (support.type === 'lien') { %>
+                            <a href="<%= support.lien_externe %>" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm">
+                                <i class="bi bi-box-arrow-up-right"></i> Ouvrir
+                            </a>
+                        <% } else { %>
+                            <a href="/admin/supports/<%= support.id %>/download" class="text-blue-600 hover:text-blue-800 text-sm">
+                                <i class="bi bi-download"></i> Télécharger
+                            </a>
+                        <% } %>
+                        <div class="flex gap-2">
+                            <button onclick="editRessource('<%= support.id %>', '<%= support.titre.replace(/'/g, "\\'") %>', '<%= (support.description || "").replace(/'/g, "\\'") %>', '<%= (support.categorie || "").replace(/'/g, "\\'") %>', <%= support.visible_stagiaires %>, '<%= support.type %>', '<%= (support.lien_externe || "").replace(/'/g, "\\'") %>', '<%= (support.fichier_url || "").replace(/'/g, "\\'") %>')" class="text-yellow-600 hover:text-yellow-800 text-sm">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button onclick="confirmDelete('<%= support.id %>', '<%= support.titre.replace(/'/g, "\\'") %>')"
+                                    class="text-red-600 hover:text-red-800 text-sm">
+                                <i class="bi bi-trash"></i> Supprimer
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-gray-400 text-center mt-3">
+                        Ajouté le <%= new Date(support.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) %>
+                    </p>
+                </div>
+            <% }); %>
+        <% } else { %>
+            <div class="col-span-3 bg-white rounded-lg shadow p-8 text-center">
+                <i class="bi bi-folder-x text-6xl text-gray-300 mb-4"></i>
+                <p class="text-gray-600">Aucun support de formation pour le moment</p>
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<div id="addModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold">Ajouter un support</h3>
+            <button onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <form action="/admin/supports" method="POST" enctype="multipart/form-data">
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Titre *</label>
+                <input type="text" name="titre" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Description</label>
+                <textarea name="description" rows="3" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Formation *</label>
+                <select name="formation_id" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="">Sélectionner une formation</option>
+                    <% if (formations && formations.length > 0) { %>
+                        <% formations.forEach(formation => { %>
+                            <option value="<%= formation.id %>"><%= formation.nom %></option>
+                        <% }); %>
+                    <% } %>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Catégorie</label>
+                <input type="text" name="categorie" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Ex: Cours, Exercices, Corrigés...">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Type *</label>
+                <select name="type" id="type-select" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="pdf">PDF</option>
+                    <option value="document">Document</option>
+                    <option value="video">Vidéo</option>
+                    <option value="image">Image</option>
+                    <option value="lien">Lien externe</option>
+                    <option value="autre">Autre</option>
+                </select>
+            </div>
+
+            <div id="lien-container" class="mb-4 hidden">
+                <label class="block text-gray-700 mb-2">URL du lien *</label>
+                <input type="url" name="lien_externe" id="lien-input" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="https://exemple.com">
+            </div>
+
+            <div id="fichier-container" class="mb-4">
+                <label class="block text-gray-700 mb-2">Fichier *</label>
+                <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50">
+                    <div id="dropzone-content">
+                        <svg class="mx-auto h-12 w-12 text-gray-400 mb-3" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <p class="text-gray-600 mb-2">
+                            <span class="font-semibold text-blue-600">Cliquez pour choisir</span> ou glissez-déposez un fichier
+                        </p>
+                        <p class="text-xs text-gray-500">PDF, DOC, PPT, Vidéo ou autres formats</p>
+                    </div>
+                    <div id="file-info" class="hidden">
+                        <svg class="mx-auto h-12 w-12 text-green-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        <p class="text-gray-700 font-medium" id="file-name"></p>
+                        <p class="text-xs text-gray-500" id="file-size"></p>
+                        <button type="button" onclick="removeFile()" class="mt-2 text-red-600 hover:text-red-800 text-sm">
+                            Retirer le fichier
+                        </button>
+                    </div>
+                </div>
+                <input type="file" name="fichier" id="file-input" class="hidden">
+            </div>
+
+            <div class="mb-4 flex items-center">
+                <input type="checkbox" name="visible_stagiaires" id="visible_stagiaires" value="true" checked class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                <label for="visible_stagiaires" class="ml-2 block text-sm text-gray-700">
+                    Visible par les stagiaires
+                </label>
+            </div>
+
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeAddModal()" class="px-4 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">Annuler</button>
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Ajouter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Éditer -->
+<div id="editModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold">Modifier la ressource</h3>
+            <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <form id="editForm" enctype="multipart/form-data">
+            <input type="hidden" id="edit_id" name="id">
+            <input type="hidden" id="edit_type" name="type">
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Titre *</label>
+                <input type="text" id="edit_titre" name="titre" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Description</label>
+                <textarea id="edit_description" name="description" rows="3" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">Catégorie</label>
+                <input type="text" id="edit_categorie" name="categorie" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
+            </div>
+
+            <!-- Champ pour modifier le lien externe -->
+            <div id="edit_lien_container" class="mb-4 hidden">
+                <label class="block text-gray-700 mb-2">URL du lien</label>
+                <input type="url" id="edit_lien_externe" name="lien_externe" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent" placeholder="https://exemple.com">
+                <p class="text-xs text-gray-500 mt-1">Lien actuel: <span id="current_lien"></span></p>
+            </div>
+
+            <!-- Champ pour modifier le fichier -->
+            <div id="edit_fichier_container" class="mb-4 hidden">
+                <label class="block text-gray-700 mb-2">Remplacer le fichier (optionnel)</label>
+                <input type="file" id="edit_fichier" name="fichier" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
+                <p class="text-xs text-gray-500 mt-1">Fichier actuel: <span id="current_fichier"></span></p>
+            </div>
+
+            <div class="mb-4 flex items-center">
+                <input type="checkbox" id="edit_visible_stagiaires" name="visible_stagiaires" value="true" class="h-4 w-4 text-yellow-600 focus:ring-yellow-500 border-gray-300 rounded">
+                <label for="edit_visible_stagiaires" class="ml-2 block text-sm text-gray-700">
+                    Visible par les stagiaires
+                </label>
+            </div>
+
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">Annuler</button>
+                <button type="submit" class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openAddModal() {
+    document.getElementById('addModal').classList.remove('hidden');
+    initializeDropzone();
+    toggleInputType(); // Initialiser l'affichage
+}
+
+function closeAddModal() {
+    document.getElementById('addModal').classList.add('hidden');
+    removeFile();
+    document.getElementById('lien-input').value = '';
+}
+
+function toggleInputType() {
+    const typeSelect = document.getElementById('type-select');
+    const lienContainer = document.getElementById('lien-container');
+    const fichierContainer = document.getElementById('fichier-container');
+    const lienInput = document.getElementById('lien-input');
+    const fileInput = document.getElementById('file-input');
+
+    if (typeSelect.value === 'lien') {
+        lienContainer.classList.remove('hidden');
+        fichierContainer.classList.add('hidden');
+        lienInput.required = true;
+        fileInput.required = false;
+    } else {
+        lienContainer.classList.add('hidden');
+        fichierContainer.classList.remove('hidden');
+        lienInput.required = false;
+        fileInput.required = true;
+    }
+}
+
+// Écouter les changements de type
+document.addEventListener('DOMContentLoaded', function() {
+    const typeSelect = document.getElementById('type-select');
+    if (typeSelect) {
+        typeSelect.addEventListener('change', toggleInputType);
+    }
+});
+
+function confirmDelete(id, titre) {
+    if (confirm('Supprimer le support "' + titre + '" ?')) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/admin/supports/' + id + '/delete';
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function initializeDropzone() {
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+
+    dropzone.addEventListener('click', () => {
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, () => {
+            dropzone.classList.add('border-blue-500', 'bg-blue-50');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, () => {
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50');
+        });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(files[0]);
+            fileInput.files = dataTransfer.files;
+
+            handleFile(files[0]);
+        }
+    });
+}
+
+function handleFile(file) {
+    const dropzoneContent = document.getElementById('dropzone-content');
+    const fileInfo = document.getElementById('file-info');
+    const fileName = document.getElementById('file-name');
+    const fileSize = document.getElementById('file-size');
+
+    fileName.textContent = file.name;
+    fileSize.textContent = formatFileSize(file.size);
+
+    dropzoneContent.classList.add('hidden');
+    fileInfo.classList.remove('hidden');
+
+    document.getElementById('dropzone').classList.add('border-green-500', 'bg-green-50');
+}
+
+function removeFile() {
+    const fileInput = document.getElementById('file-input');
+    const dropzone = document.getElementById('dropzone');
+    const dropzoneContent = document.getElementById('dropzone-content');
+    const fileInfo = document.getElementById('file-info');
+
+    fileInput.value = '';
+
+    dropzoneContent.classList.remove('hidden');
+    fileInfo.classList.add('hidden');
+
+    dropzone.classList.remove('border-green-500', 'bg-green-50');
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+}
+
+// Fonctions pour la modale de modification
+function closeEditModal() {
+    document.getElementById('editModal').classList.add('hidden');
+    // Réinitialiser les champs
+    if (document.getElementById('edit_fichier')) {
+        document.getElementById('edit_fichier').value = '';
+    }
+}
+
+function editRessource(id, titre, description, categorie, visible, type, lienExterne, fichierUrl) {
+    document.getElementById('edit_id').value = id;
+    document.getElementById('edit_type').value = type;
+    document.getElementById('edit_titre').value = titre;
+    document.getElementById('edit_description').value = description;
+    document.getElementById('edit_categorie').value = categorie;
+    document.getElementById('edit_visible_stagiaires').checked = visible;
+
+    // Afficher/masquer les champs selon le type
+    const lienContainer = document.getElementById('edit_lien_container');
+    const fichierContainer = document.getElementById('edit_fichier_container');
+
+    if (type === 'lien') {
+        lienContainer.classList.remove('hidden');
+        fichierContainer.classList.add('hidden');
+        document.getElementById('edit_lien_externe').value = lienExterne;
+        document.getElementById('current_lien').textContent = lienExterne;
+    } else {
+        lienContainer.classList.add('hidden');
+        fichierContainer.classList.remove('hidden');
+        document.getElementById('current_fichier').textContent = fichierUrl ? fichierUrl.split('/').pop() : 'Aucun';
+    }
+
+    document.getElementById('editModal').classList.remove('hidden');
+}
+
+document.getElementById('editForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const id = document.getElementById('edit_id').value;
+    const formData = new FormData(this);
+
+    try {
+        const response = await fetch(`/admin/supports/${id}`, {
+            method: 'PUT',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            window.location.href = '/admin/supports?success=' + encodeURIComponent('Ressource modifiée avec succès');
+        } else {
+            alert('Erreur: ' + result.error);
+        }
+    } catch (error) {
+        alert('Erreur: ' + error.message);
+    }
+});
+</script>
+
+<%- include('../partials/footer') %>

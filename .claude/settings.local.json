@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pkill:*)",
+      "Bash(pm2 list:*)",
+      "Bash(pm2 restart:*)",
+      "Bash(node database/addOriginalFilename.js:*)",
+      "Bash(node database/createTicketsTable.js:*)",
+      "Bash(node database/fixTicketsRLS.js:*)",
+      "Bash(node database/createTicketsMessages.js:*)",
+      "Bash(node:*)",
+      "Bash(pm2 logs:*)",
+      "Bash(npm install:*)",
+      "Bash(psql postgresql://postgres.nkrvpzawjwxafuqmgysj:Liloutyty33!@aws-0-eu-central-1.pooler.supabase.com:6543/postgres -c \"ALTER TABLE formations ADD COLUMN IF NOT EXISTS nombre_jours INTEGER DEFAULT 1;\")",
+      "Bash(DATABASE_URL=\"postgresql://capdeveo_user:capdeveo2024@localhost:5432/capdeveo\" node:*)",
+      "Bash(psql:*)",
+      "Bash(sudo -u postgres psql:*)",
+      "Bash(pm2 status:*)",
+      "Bash(find:*)",
+      "Bash(ls:*)",
+      "Bash(rm:*)",
+      "Bash(grep:*)",
+      "Bash(cat:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

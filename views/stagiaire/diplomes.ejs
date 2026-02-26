@@ -1,0 +1,62 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-award"></i> Mes diplômes et certifications</h1>
+
+    <% if (diplomes && diplomes.length > 0) { %>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <% diplomes.forEach(diplome => { %>
+                <div class="bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg shadow-lg p-8 border-2 border-blue-200">
+                    <div class="text-center mb-4">
+                        <div class="text-6xl mb-4"><i class="bi bi-award-fill text-yellow-500"></i></div>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-2">Diplôme de Formation</h2>
+                        <div class="h-1 w-24 bg-gradient-to-r from-blue-500 to-purple-500 mx-auto mb-4"></div>
+                    </div>
+
+                    <div class="text-center mb-6">
+                        <p class="text-gray-600 mb-2">Certifie que</p>
+                        <p class="text-2xl font-bold text-blue-600 mb-4"><%= user.prenom %> <%= user.nom %></p>
+                        <p class="text-gray-600 mb-2">a suivi avec succès la formation</p>
+                        <p class="text-xl font-bold text-gray-800 mb-4"><%= diplome.formation.nom %></p>
+                    </div>
+
+                    <div class="border-t border-gray-300 pt-4 text-sm text-gray-600">
+                        <div class="grid grid-cols-2 gap-3 mb-4">
+                            <div class="text-center bg-white rounded p-2">
+                                <i class="bi bi-clock text-blue-600"></i>
+                                <p class="font-semibold"><%= diplome.formation.duree_heures %>h</p>
+                                <p class="text-xs">Durée</p>
+                            </div>
+                            <div class="text-center bg-white rounded p-2">
+                                <i class="bi bi-calendar-check text-green-600"></i>
+                                <p class="font-semibold"><%= new Date(diplome.date_delivrance).toLocaleDateString('fr-FR') %></p>
+                                <p class="text-xs">Date</p>
+                            </div>
+                        </div>
+                        <div class="text-center bg-white rounded p-2 mb-4">
+                            <p class="text-xs text-gray-500">Numéro de diplôme</p>
+                            <p class="font-mono text-sm font-semibold text-gray-800"><%= diplome.numero_diplome %></p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <a href="<%= diplome.fichier_url %>" target="_blank"
+                           class="flex-1 text-center bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
+                            <i class="bi bi-file-pdf"></i> Télécharger le diplôme
+                        </a>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path>
+            </svg>
+            <p class="text-gray-600">Vous n'avez pas encore de diplôme</p>
+            <p class="text-sm text-gray-500 mt-2">Vos diplômes apparaîtront ici une fois vos formations terminées par votre formateur</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

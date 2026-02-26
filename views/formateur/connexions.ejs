@@ -1,0 +1,126 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-camera-video"></i> Relevé de connexions visio</h1>
+
+    <% if (success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stagiaire</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formation</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Modalité</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Connexions</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Temps total</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Participation</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    <% inscriptions.forEach(inscription => {
+                        const totalConnexions = parseInt(inscription.total_connexions) || 0;
+                        const totalMinutes = parseInt(inscription.total_minutes) || 0;
+                        const totalHeures = Math.floor(totalMinutes / 60);
+                        const restMinutes = totalMinutes % 60;
+
+                        const heuresFormation = inscription.formation.duree_heures || 0;
+                        const tauxParticipation = heuresFormation > 0
+                            ? Math.round((totalMinutes / (heuresFormation * 60)) * 100)
+                            : 0;
+                    %>
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="font-medium text-gray-900"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></div>
+                                <div class="text-sm text-gray-500"><%= inscription.stagiaire.email %></div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-gray-900"><%= inscription.formation.nom %></div>
+                                <div class="text-sm text-gray-500"><%= inscription.formation.duree_heures %>h</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium <%= inscription.modalite === 'distanciel' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800' %>">
+                                    <i class="bi <%= inscription.modalite === 'distanciel' ? 'bi-camera-video' : 'bi-hybrid' %> mr-1"></i>
+                                    <%= inscription.modalite %>
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <% if (totalConnexions > 0) { %>
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                                        <i class="bi bi-check-circle mr-1"></i> <%= totalConnexions %>
+                                    </span>
+                                <% } else { %>
+                                    <span class="text-gray-400">Aucune</span>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <% if (totalMinutes > 0) { %>
+                                    <span class="font-medium text-gray-900">
+                                        <%= totalHeures %>h <%= restMinutes %>min
+                                    </span>
+                                <% } else { %>
+                                    <span class="text-gray-400">-</span>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <div class="w-full bg-gray-200 rounded-full h-2 mr-2">
+                                        <div class="h-2 rounded-full <%= tauxParticipation >= 80 ? 'bg-green-500' : tauxParticipation >= 50 ? 'bg-orange-500' : 'bg-red-500' %>"
+                                             style="width: <%= Math.min(tauxParticipation, 100) %>%"></div>
+                                    </div>
+                                    <span class="text-sm font-medium <%= tauxParticipation >= 80 ? 'text-green-600' : tauxParticipation >= 50 ? 'text-orange-600' : 'text-red-600' %>">
+                                        <%= tauxParticipation %>%
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <a href="/formateur/connexions/<%= inscription.id %>"
+                                   class="bg-capdeveo-blue text-white px-4 py-2 rounded hover:bg-blue-700 inline-flex items-center">
+                                    <i class="bi bi-eye mr-1"></i> Voir détails
+                                </a>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div class="flex items-start">
+                <i class="bi bi-info-circle text-blue-600 text-xl mr-3 mt-1"></i>
+                <div>
+                    <h3 class="font-semibold text-blue-900 mb-2">Conformité Qualiopi - Suivi distanciel</h3>
+                    <p class="text-sm text-blue-800">
+                        Le relevé des connexions visio permet de tracer la participation effective des stagiaires aux formations en distanciel,
+                        conformément aux exigences de certification Qualiopi.
+                    </p>
+                    <ul class="text-sm text-blue-800 mt-2 list-disc list-inside">
+                        <li>Horodatage automatique des connexions/déconnexions</li>
+                        <li>Calcul précis de la durée de participation</li>
+                        <li>Export CSV disponible pour archivage réglementaire</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-inbox text-gray-300 text-6xl mb-4"></i>
+            <p class="text-gray-500 text-lg">Aucune formation en distanciel ou hybride</p>
+            <p class="text-gray-400 mt-2">Les formations avec modalité distancielle ou hybride apparaîtront ici.</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

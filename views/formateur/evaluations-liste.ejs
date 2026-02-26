@@ -1,0 +1,108 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-clipboard-check"></i> Evaluations des stagiaires</h1>
+
+    <% if (formations && formations.length > 0) { %>
+        <div class="space-y-8">
+            <% formations.forEach(function(group) { %>
+                <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                    <!-- Header formation -->
+                    <div class="bg-gray-50 border-b border-gray-200 px-6 py-4">
+                        <div class="flex justify-between items-center flex-wrap gap-3">
+                            <div>
+                                <h2 class="text-xl font-bold text-gray-800"><i class="bi bi-book"></i> <%= group.formation.nom %></h2>
+                                <p class="text-sm text-gray-500 mt-1"><%= group.formation.type %> - <%= group.formation.duree_heures %>h | <%= group.totalStagiaires %> stagiaire<%= group.totalStagiaires > 1 ? 's' : '' %></p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <!-- Barre de progression -->
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-medium text-gray-600"><%= group.totalEvalues %>/<%= group.totalStagiaires %></span>
+                                    <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-capdeveo-blue h-2.5 rounded-full" style="width: <%= group.totalStagiaires > 0 ? Math.round((group.totalEvalues / group.totalStagiaires) * 100) : 0 %>%"></div>
+                                    </div>
+                                </div>
+                                <!-- CTA buttons -->
+                                <a href="/formateur/evaluations/rapide/<%= group.formation.id %>"
+                                   class="bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+                                    <i class="bi bi-lightning-charge-fill"></i> Mode rapide
+                                </a>
+                                <a href="/formateur/evaluations/groupe/<%= group.formation.id %>"
+                                   class="bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+                                    <i class="bi bi-table"></i> Mode groupe
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Liste stagiaires -->
+                    <div class="divide-y divide-gray-100">
+                        <% group.inscriptions.forEach(function(inscription) { %>
+                            <div class="px-6 py-4 hover:bg-gray-50 transition">
+                                <div class="flex justify-between items-center flex-wrap gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-full bg-capdeveo-blue text-white flex items-center justify-center font-bold text-sm">
+                                            <%= inscription.stagiaire.prenom.charAt(0) %><%= inscription.stagiaire.nom.charAt(0) %>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium text-gray-800"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></p>
+                                            <p class="text-xs text-gray-500"><%= inscription.stagiaire.email %></p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center gap-4">
+                                        <!-- Stats -->
+                                        <% if (inscription.evaluation) { %>
+                                            <div class="flex items-center gap-2 text-sm">
+                                                <% if (inscription.evaluation.note_globale) { %>
+                                                    <span class="font-bold <%= inscription.evaluation.note_globale >= 15 ? 'text-green-600' : inscription.evaluation.note_globale >= 10 ? 'text-yellow-600' : 'text-red-600' %>">
+                                                        <%= inscription.evaluation.note_globale %>/20
+                                                    </span>
+                                                <% } %>
+                                                <span class="px-2 py-0.5 rounded text-xs font-medium
+                                                    <% if (inscription.evaluation.statut === 'acquis') { %>bg-green-100 text-green-700
+                                                    <% } else if (inscription.evaluation.statut === 'partiel') { %>bg-yellow-100 text-yellow-700
+                                                    <% } else if (inscription.evaluation.statut === 'non_acquis') { %>bg-red-100 text-red-700
+                                                    <% } else { %>bg-gray-100 text-gray-700<% } %>">
+                                                    <%= inscription.evaluation.statut === 'acquis' ? 'Acquis' : inscription.evaluation.statut === 'partiel' ? 'Partiel' : inscription.evaluation.statut === 'non_acquis' ? 'Non acquis' : 'En cours' %>
+                                                </span>
+                                            </div>
+                                            <div class="flex gap-1.5 text-xs">
+                                                <span class="bg-green-100 text-green-700 px-1.5 py-0.5 rounded"><%= inscription.stats.acquis %></span>
+                                                <span class="bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded"><%= inscription.stats.enCours %></span>
+                                                <span class="bg-red-100 text-red-700 px-1.5 py-0.5 rounded"><%= inscription.stats.nonAcquis %></span>
+                                            </div>
+                                        <% } else { %>
+                                            <span class="text-sm text-gray-400 italic">Non evalue</span>
+                                        <% } %>
+
+                                        <!-- Actions -->
+                                        <div class="flex gap-2">
+                                            <a href="/formateur/evaluations/<%= inscription.id %>"
+                                               class="text-capdeveo-blue hover:text-blue-800 text-sm font-medium">
+                                                <i class="bi bi-pencil-square"></i> Evaluer
+                                            </a>
+                                            <% if (inscription.evaluation) { %>
+                                                <a href="/formateur/evaluations/synthese/<%= inscription.id %>"
+                                                   class="text-green-600 hover:text-green-800 text-sm font-medium">
+                                                    <i class="bi bi-graph-up"></i> Synthese
+                                                </a>
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        <% }); %>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-inbox text-6xl text-gray-400 mb-4"></i>
+            <p class="text-gray-600 text-lg">Aucun stagiaire assigne pour le moment.</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

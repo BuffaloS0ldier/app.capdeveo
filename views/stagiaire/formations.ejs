@@ -1,0 +1,88 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-book"></i> Mes formations</h1>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+        <div class="grid grid-cols-1 gap-6">
+            <% inscriptions.forEach(inscription => { %>
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-2xl font-bold text-gray-800"><%= inscription.formation.nom %></h3>
+                            <p class="text-gray-600 mt-1"><%= inscription.formation.description || '' %></p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-sm font-semibold
+                            <% if (inscription.statut === 'en_cours') { %>bg-blue-100 text-blue-800
+                            <% } else if (inscription.statut === 'terminee') { %>bg-green-100 text-green-800
+                            <% } else { %>bg-gray-100 text-gray-800<% } %>">
+                            <%= inscription.statut === 'en_cours' ? 'En cours' : inscription.statut === 'terminee' ? 'Terminée' : 'Abandonnée' %>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <p class="text-sm text-gray-600">Formateur</p>
+                            <p class="font-medium"><%= inscription.formateur.prenom %> <%= inscription.formateur.nom %></p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Type</p>
+                            <p class="font-medium"><%= inscription.formation.type %></p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Durée totale</p>
+                            <p class="font-medium"><%= inscription.formation.duree_heures %> heures</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <p class="text-sm text-gray-600 mb-2">Période</p>
+                        <p class="font-medium">
+                            Du <%= new Date(inscription.date_debut).toLocaleDateString('fr-FR') %>
+                            <% if (inscription.date_fin) { %>
+                                au <%= new Date(inscription.date_fin).toLocaleDateString('fr-FR') %>
+                            <% } %>
+                        </p>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-600">Progression</span>
+                            <span class="font-medium"><%= Math.round((inscription.heures_effectuees / inscription.formation.duree_heures) * 100) %>%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="bg-blue-600 h-3 rounded-full transition-all" style="width: <%= Math.round((inscription.heures_effectuees / inscription.formation.duree_heures) * 100) %>%"></div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">
+                            <%
+                                const heuresTotal = inscription.heures_effectuees || 0;
+                                const h = Math.floor(heuresTotal);
+                                const m = Math.round((heuresTotal - h) * 60);
+                            %>
+                            <%= h %>h<%= m > 0 ? ' ' + m + 'min' : '' %> effectuées sur <%= inscription.formation.duree_heures %>h
+                        </p>
+                    </div>
+
+                    <% if (inscription.lien_meeting) { %>
+                        <a href="<%= inscription.lien_meeting %>" target="_blank" 
+                           class="inline-block bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg mr-2">
+                            <i class="bi bi-camera-video"></i> Rejoindre la visio
+                        </a>
+                    <% } %>
+                    <a href="/stagiaire/support" class="inline-block bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg">
+                        <i class="bi bi-file-earmark-text"></i> Supports de cours
+                    </a>
+                </div>
+            <% }); %>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+            </svg>
+            <p class="text-gray-600">Vous n'avez aucune formation pour le moment</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

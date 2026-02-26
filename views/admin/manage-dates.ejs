@@ -1,0 +1,278 @@
+<%- include('../partials/header', { user }) %>
+
+<!-- Flatpickr CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/material_blue.css">
+
+<div class="container mx-auto px-4 py-8">
+    <div class="mb-6">
+        <a href="/admin/stagiaires" class="text-blue-600 hover:text-blue-800 flex items-center mb-4">
+            <i class="bi bi-arrow-left mr-2"></i> Retour aux stagiaires
+        </a>
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">
+            <i class="bi bi-calendar-plus"></i> Gérer les dates de formation
+        </h1>
+    </div>
+
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Informations de la formation -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">Informations</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <span class="text-gray-600">Stagiaire :</span>
+                <span class="font-semibold"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></span>
+            </div>
+            <div>
+                <span class="text-gray-600">Formation :</span>
+                <span class="font-semibold"><%= inscription.formation.nom %></span>
+            </div>
+            <div>
+                <span class="text-gray-600">Formateur :</span>
+                <span class="font-semibold"><%= inscription.formateur.prenom %> <%= inscription.formateur.nom %></span>
+            </div>
+            <div>
+                <span class="text-gray-600">Nombre de jours :</span>
+                <span class="font-semibold"><%= inscription.nombre_jours || 0 %> jour(s)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dates existantes -->
+    <% if (inscription.dates_formation && inscription.dates_formation.length > 0) { %>
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+                <i class="bi bi-calendar-check"></i> Dates planifiées (<%= inscription.dates_formation.length %>)
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <% inscription.dates_formation.forEach(date => { %>
+                    <div class="border rounded-lg p-4 flex justify-between items-center">
+                        <div>
+                            <div class="font-semibold text-gray-800">
+                                <%= new Date(date.date_formation).toLocaleDateString('fr-FR', {
+                                    weekday: 'long',
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                }) %>
+                            </div>
+                            <% if (date.heure_debut || date.heure_fin) { %>
+                                <div class="text-sm text-gray-600 mt-1">
+                                    <i class="bi bi-clock"></i>
+                                    <% if (date.heure_debut) { %><%= date.heure_debut.substring(0, 5) %><% } %>
+                                    <% if (date.heure_debut && date.heure_fin) { %> - <% } %>
+                                    <% if (date.heure_fin) { %><%= date.heure_fin.substring(0, 5) %><% } %>
+                                </div>
+                            <% } %>
+                            <% if (date.duree_heures) { %>
+                                <div class="text-sm text-gray-600 mt-1">
+                                    <i class="bi bi-hourglass-split"></i> <%= date.duree_heures %>h
+                                </div>
+                            <% } %>
+                            <div class="text-sm text-gray-600 mt-1">
+                                <span class="inline-block px-2 py-1 rounded-full text-xs font-semibold
+                                    <%= date.statut === 'realise' ? 'bg-green-100 text-green-800' :
+                                        date.statut === 'annule' ? 'bg-red-100 text-red-800' :
+                                        'bg-blue-100 text-blue-800' %>">
+                                    <%= date.statut === 'realise' ? 'Réalisé' :
+                                        date.statut === 'annule' ? 'Annulé' :
+                                        'Planifié' %>
+                                </span>
+                            </div>
+                        </div>
+                        <form action="/admin/delete-date/<%= date.id %>" method="POST"
+                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette date ?')">
+                            <button type="submit" class="text-red-600 hover:text-red-800">
+                                <i class="bi bi-trash text-xl"></i>
+                            </button>
+                        </form>
+                    </div>
+                <% }); %>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded mb-6">
+            <i class="bi bi-info-circle mr-2"></i> Aucune date planifiée pour cette formation
+        </div>
+    <% } %>
+
+    <!-- Formulaire d'ajout de dates -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">
+            <i class="bi bi-plus-circle"></i> Ajouter des dates
+        </h2>
+        <form action="/admin/manage-dates/<%= inscription.id %>" method="POST" id="addDatesForm">
+            <div class="mb-4">
+                <label class="block text-gray-700 font-medium mb-2">Sélectionner les nouvelles dates</label>
+                <input type="text" id="datesPicker" placeholder="Cliquez pour sélectionner des dates"
+                       class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <input type="hidden" name="dates_formation" id="dates_formation">
+                <p class="text-sm text-gray-500 mt-1">
+                    <i class="bi bi-lightbulb"></i> <span id="datesHint">Cliquez sur plusieurs dates dans le calendrier</span>
+                </p>
+                <div id="selectedDates" class="mt-2 flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="flex justify-end space-x-2">
+                <a href="/admin/stagiaires" class="px-6 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">Retour</a>
+                <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <i class="bi bi-plus-circle mr-2"></i> Ajouter les dates
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Flatpickr JS -->
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/fr.js"></script>
+
+<script>
+let selectedDates = [];
+let datesWithTimes = {};
+
+// Initialiser Flatpickr en mode multiple
+const datesPicker = flatpickr("#datesPicker", {
+    mode: "multiple",
+    dateFormat: "d/m/Y",
+    locale: "fr",
+    minDate: "today",
+    showMonths: 2,
+    altInput: true,
+    altFormat: "j F Y",
+    allowInput: false,
+    disableMobile: true,
+    onChange: function(dates, dateStr, instance) {
+        selectedDates = dates.map(d => formatDateForServer(d)).sort();
+        updateDatesDisplay();
+    }
+});
+
+function formatDateForServer(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function formatDateForDisplay(dateStr) {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function updateDatesDisplay() {
+    const container = document.getElementById('selectedDates');
+    container.innerHTML = '';
+
+    selectedDates.forEach((dateStr, index) => {
+        // Initialiser les horaires si non existants
+        if (!datesWithTimes[dateStr]) {
+            datesWithTimes[dateStr] = { heure_debut: '', heure_fin: '', duree_heures: '' };
+        }
+
+        const dateCard = document.createElement('div');
+        dateCard.className = 'bg-white border border-blue-200 rounded-lg p-3 mb-2';
+        dateCard.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+                <span class="font-semibold text-blue-800">${formatDateForDisplay(dateStr)}</span>
+                <button type="button" onclick="removeDate(${index})" class="text-red-600 hover:text-red-800">
+                    <i class="bi bi-x-circle text-lg"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="text-xs text-gray-600">Heure début</label>
+                    <input type="time"
+                           value="${datesWithTimes[dateStr].heure_debut}"
+                           onchange="updateDateTime('${dateStr}', 'heure_debut', this.value)"
+                           class="w-full px-2 py-1 text-sm border rounded">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-600">Heure fin</label>
+                    <input type="time"
+                           value="${datesWithTimes[dateStr].heure_fin}"
+                           onchange="updateDateTime('${dateStr}', 'heure_fin', this.value)"
+                           class="w-full px-2 py-1 text-sm border rounded">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-600">Durée (h)</label>
+                    <input type="number"
+                           value="${datesWithTimes[dateStr].duree_heures}"
+                           onchange="updateDateTime('${dateStr}', 'duree_heures', this.value)"
+                           min="0"
+                           step="0.5"
+                           placeholder="Ex: 7"
+                           class="w-full px-2 py-1 text-sm border rounded">
+                </div>
+            </div>
+        `;
+        container.appendChild(dateCard);
+    });
+
+    // Construire le JSON avec les dates et horaires
+    const datesData = selectedDates.map(date => ({
+        date: date,
+        heure_debut: datesWithTimes[date]?.heure_debut || '',
+        heure_fin: datesWithTimes[date]?.heure_fin || '',
+        duree_heures: datesWithTimes[date]?.duree_heures || ''
+    }));
+
+    document.getElementById('dates_formation').value = JSON.stringify(datesData);
+    document.getElementById('datesHint').innerHTML = selectedDates.length > 0
+        ? `<strong>${selectedDates.length}</strong> date${selectedDates.length > 1 ? 's' : ''} sélectionnée${selectedDates.length > 1 ? 's' : ''}`
+        : 'Cliquez sur plusieurs dates dans le calendrier';
+}
+
+function updateDateTime(dateStr, field, value) {
+    if (!datesWithTimes[dateStr]) {
+        datesWithTimes[dateStr] = { heure_debut: '', heure_fin: '', duree_heures: '' };
+    }
+    datesWithTimes[dateStr][field] = value;
+
+    // Re-générer le JSON
+    const datesData = selectedDates.map(date => ({
+        date: date,
+        heure_debut: datesWithTimes[date]?.heure_debut || '',
+        heure_fin: datesWithTimes[date]?.heure_fin || '',
+        duree_heures: datesWithTimes[date]?.duree_heures || ''
+    }));
+    document.getElementById('dates_formation').value = JSON.stringify(datesData);
+}
+
+function removeDate(index) {
+    const dateToRemove = selectedDates[index];
+    delete datesWithTimes[dateToRemove];
+    selectedDates.splice(index, 1);
+    updateDatesDisplay();
+    datesPicker.setDate(selectedDates);
+}
+
+// Validation du formulaire
+document.getElementById('addDatesForm').addEventListener('submit', function(e) {
+    if (selectedDates.length === 0) {
+        e.preventDefault();
+        alert('Veuillez sélectionner au moins une date');
+        return false;
+    }
+});
+</script>
+
+<style>
+.flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange {
+    background: #3885C6 !important;
+    border-color: #3885C6 !important;
+}
+</style>
+
+<%- include('../partials/footer') %>

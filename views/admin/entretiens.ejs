@@ -1,0 +1,96 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-800">
+                <i class="bi bi-chat-square-text"></i> Comptes-rendus d'entretien
+            </h1>
+            <p class="text-gray-600 mt-1">Suivi des entretiens formateur-stagiaire (Qualiopi NC #2)</p>
+        </div>
+    </div>
+
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4"><%= success %></div>
+    <% } %>
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"><%= error %></div>
+    <% } %>
+
+    <!-- Filtres -->
+    <div class="bg-white rounded-lg shadow p-4 mb-6">
+        <form method="GET" action="/admin/entretiens" class="flex items-center gap-4">
+            <label class="text-sm font-medium text-gray-700">Filtrer par statut:</label>
+            <select name="statut" class="px-3 py-2 border border-gray-300 rounded-lg text-sm" onchange="this.form.submit()">
+                <option value="">Tous</option>
+                <option value="brouillon" <%= statutFilter === 'brouillon' ? 'selected' : '' %>>Brouillon</option>
+                <option value="signe" <%= statutFilter === 'signe' ? 'selected' : '' %>>Signe</option>
+            </select>
+        </form>
+    </div>
+
+    <% if (entretiens && entretiens.length > 0) { %>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stagiaire</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formateur</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formation</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date entretien</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Signatures</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    <% entretiens.forEach(function(e) { %>
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="font-medium text-gray-900"><%= e.stagiaire.prenom %> <%= e.stagiaire.nom %></div>
+                                <div class="text-sm text-gray-500"><%= e.stagiaire.email %></div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-600">
+                                <%= e.formateur.prenom %> <%= e.formateur.nom %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-gray-900"><%= e.formation.nom %></div>
+                                <div class="text-sm text-gray-500"><%= e.formation.type %></div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-600">
+                                <%= new Date(e.date_entretien).toLocaleDateString('fr-FR') %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <% if (e.statut === 'signe') { %>
+                                    <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Signe</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800">Brouillon</span>
+                                <% } %>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <div class="flex items-center gap-2">
+                                    <% if (e.signature_formateur) { %>
+                                        <span class="text-green-600" title="Formateur a signe"><i class="bi bi-check-circle-fill"></i> F</span>
+                                    <% } else { %>
+                                        <span class="text-gray-400" title="Formateur n'a pas signe"><i class="bi bi-circle"></i> F</span>
+                                    <% } %>
+                                    <% if (e.signature_stagiaire) { %>
+                                        <span class="text-green-600" title="Stagiaire a signe"><i class="bi bi-check-circle-fill"></i> S</span>
+                                    <% } else { %>
+                                        <span class="text-gray-400" title="Stagiaire n'a pas signe"><i class="bi bi-circle"></i> S</span>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <i class="bi bi-chat-square-text text-3xl text-gray-400 mb-3 block"></i>
+            <p class="text-gray-600">Aucun compte-rendu d'entretien pour le moment</p>
+        </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

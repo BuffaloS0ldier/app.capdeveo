@@ -1,0 +1,328 @@
+<%- include('../partials/header', { user }) %>
+
+<style>
+    .sig-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .sig-overlay.open { opacity: 1; pointer-events: auto; }
+    .sig-modal {
+        background: #fff; border-radius: 0.75rem;
+        box-shadow: 0 25px 60px rgba(0,0,0,0.15);
+        width: 560px; max-width: 95vw;
+        transform: translateY(12px) scale(0.98);
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .sig-overlay.open .sig-modal { transform: translateY(0) scale(1); }
+    .sig-canvas-wrap {
+        position: relative; border: 1.5px solid #d1d5db;
+        border-radius: 0.5rem; background: #fff; overflow: hidden; cursor: crosshair;
+    }
+    .sig-canvas-wrap::after {
+        content: ''; position: absolute; bottom: 40px; left: 32px; right: 32px;
+        height: 1px; background: #e5e7eb; pointer-events: none;
+    }
+    .sig-canvas-wrap canvas { display: block; width: 100%; height: 200px; touch-action: none; }
+    .sig-hint { position: absolute; bottom: 12px; right: 16px; font-size: 0.6875rem; color: #9ca3af; pointer-events: none; font-style: italic; }
+</style>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/formateur/stagiaires" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour aux stagiaires
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-chat-square-text text-capdeveo-blue"></i> Compte-rendu d'entretien
+            </h1>
+            <p class="text-gray-600 mt-1">
+                <strong><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></strong> -
+                <%= inscription.formation.nom %>
+            </p>
+        </div>
+        <% if (entretien) { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold
+                <% if (entretien.statut === 'signe') { %>bg-green-100 text-green-800<% } else { %>bg-orange-100 text-orange-800<% } %>">
+                <%= entretien.statut === 'signe' ? 'Signe' : 'Brouillon' %>
+            </span>
+        <% } %>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <!-- Formulaire d'entretien -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="bi bi-calendar-event"></i> Informations de l'entretien</h2>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 font-medium mb-2">Date de l'entretien</label>
+            <input type="date" id="dateEntretien" class="w-full max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                   value="<%= entretien ? new Date(entretien.date_entretien).toISOString().split('T')[0] : new Date().toISOString().split('T')[0] %>">
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="bi bi-list-check"></i> Contenu de l'entretien</h2>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 font-medium mb-2">Besoins identifies <span class="text-red-500">*</span></label>
+            <textarea id="besoinsIdentifies" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="Decrivez les besoins identifies lors de l'entretien..." required><%= entretien ? entretien.besoins_identifies : '' %></textarea>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 font-medium mb-2">Objectifs convenus <span class="text-red-500">*</span></label>
+            <textarea id="objectifsConvenus" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="Objectifs convenus entre le formateur et le stagiaire..." required><%= entretien ? entretien.objectifs_convenus : '' %></textarea>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 font-medium mb-2">Modalites de formation <span class="text-red-500">*</span></label>
+            <textarea id="modalites" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="Modalites pedagogiques, rythme, supports..." required><%= entretien ? entretien.modalites : '' %></textarea>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 font-medium mb-2">Observations</label>
+            <textarea id="observations" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="Observations complementaires..."><%= entretien ? entretien.observations || '' : '' %></textarea>
+        </div>
+    </div>
+
+    <!-- Amenagement -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="bi bi-universal-access"></i> Amenagement</h2>
+        <div class="mb-4">
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="besoinAmenagement" class="w-5 h-5 rounded border-gray-300"
+                       <%= entretien && entretien.besoin_amenagement ? 'checked' : '' %>>
+                <span class="text-gray-700">Besoin d'amenagement particulier</span>
+            </label>
+        </div>
+        <div id="amenagementDetail" class="<%= entretien && entretien.besoin_amenagement ? '' : 'hidden' %>">
+            <textarea id="detailAmenagement" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      placeholder="Preciser les amenagements..."><%= entretien && entretien.detail_amenagement ? entretien.detail_amenagement : '' %></textarea>
+        </div>
+    </div>
+
+    <!-- Signatures -->
+    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4"><i class="bi bi-pen"></i> Signatures</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Signature formateur -->
+            <div class="border rounded-lg p-4">
+                <h3 class="font-medium text-gray-700 mb-3">Signature formateur</h3>
+                <% if (entretien && entretien.signature_formateur) { %>
+                    <div class="text-center">
+                        <img src="<%= entretien.signature_formateur %>" alt="Signature formateur" class="max-h-20 mx-auto mb-2">
+                        <p class="text-xs text-gray-500">Signe le <%= new Date(entretien.date_signature_formateur).toLocaleDateString('fr-FR') %></p>
+                    </div>
+                <% } else { %>
+                    <button onclick="openSignModal()" class="w-full py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-capdeveo-blue hover:text-capdeveo-blue transition">
+                        <i class="bi bi-pen"></i> Signer
+                    </button>
+                <% } %>
+            </div>
+
+            <!-- Signature stagiaire -->
+            <div class="border rounded-lg p-4">
+                <h3 class="font-medium text-gray-700 mb-3">Signature stagiaire</h3>
+                <% if (entretien && entretien.signature_stagiaire) { %>
+                    <div class="text-center">
+                        <img src="<%= entretien.signature_stagiaire %>" alt="Signature stagiaire" class="max-h-20 mx-auto mb-2">
+                        <p class="text-xs text-gray-500">Signe le <%= new Date(entretien.date_signature_stagiaire).toLocaleDateString('fr-FR') %></p>
+                    </div>
+                <% } else { %>
+                    <div class="text-center py-3 text-gray-400">
+                        <i class="bi bi-hourglass-split"></i> En attente de la signature du stagiaire
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <!-- Boutons d'action -->
+    <div class="flex justify-between items-center">
+        <a href="/formateur/stagiaires" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition">
+            Annuler
+        </a>
+        <button onclick="saveEntretien()" class="px-6 py-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white rounded-lg transition">
+            <i class="bi bi-save"></i> Enregistrer
+        </button>
+    </div>
+</div>
+
+<!-- Signature Modal -->
+<div class="sig-overlay" id="sigOverlay">
+    <div class="sig-modal">
+        <div class="border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+            <div>
+                <h2 class="font-bold text-gray-900 text-base">Signer le compte-rendu</h2>
+                <p class="text-xs text-gray-400 mt-0.5">Dessinez votre signature</p>
+            </div>
+            <button onclick="closeSignModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+        </div>
+        <div class="px-6 py-5">
+            <div class="sig-canvas-wrap" id="sigCanvasWrap">
+                <canvas id="sigCanvas"></canvas>
+                <span class="sig-hint">Signez ici</span>
+            </div>
+        </div>
+        <div class="border-t border-gray-100 px-6 py-4 flex items-center justify-between">
+            <button class="px-4 py-2 text-red-600 border border-red-200 rounded-lg hover:bg-red-50 text-sm font-medium" onclick="clearCanvas()">
+                <i class="bi bi-eraser"></i> Effacer
+            </button>
+            <div class="flex gap-2">
+                <button class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium" onclick="closeSignModal()">Annuler</button>
+                <button class="px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-lg text-sm font-medium" id="sigSubmitBtn" onclick="submitSignature()">
+                    <i class="bi bi-check2"></i> Valider
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('besoinAmenagement').addEventListener('change', function() {
+    document.getElementById('amenagementDetail').classList.toggle('hidden', !this.checked);
+});
+
+function showAlert(message, type) {
+    var container = document.getElementById('alertContainer');
+    container.innerHTML = '<div class="' + (type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800') + ' border px-4 py-3 rounded-lg mb-6 text-sm font-medium">' +
+        '<i class="bi bi-' + (type === 'success' ? 'check-circle-fill' : 'exclamation-circle-fill') + '"></i> ' + message + '</div>';
+    setTimeout(function() { container.innerHTML = ''; }, 5000);
+}
+
+async function saveEntretien() {
+    var besoins = document.getElementById('besoinsIdentifies').value.trim();
+    var objectifs = document.getElementById('objectifsConvenus').value.trim();
+    var modalites = document.getElementById('modalites').value.trim();
+
+    if (!besoins || !objectifs || !modalites) {
+        showAlert('Veuillez remplir tous les champs obligatoires', 'error');
+        return;
+    }
+
+    var data = {
+        inscription_id: '<%= inscription.id %>',
+        besoins_identifies: besoins,
+        objectifs_convenus: objectifs,
+        modalites: modalites,
+        observations: document.getElementById('observations').value.trim(),
+        besoin_amenagement: document.getElementById('besoinAmenagement').checked,
+        detail_amenagement: document.getElementById('detailAmenagement').value.trim(),
+        date_entretien: document.getElementById('dateEntretien').value
+    };
+
+    try {
+        var response = await fetch('/formateur/entretien', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        var result = await response.json();
+
+        if (result.success) {
+            showAlert('Compte-rendu enregistre avec succes !', 'success');
+            setTimeout(function() { window.location.reload(); }, 1500);
+        } else {
+            showAlert('Erreur: ' + (result.error || ''), 'error');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        showAlert('Erreur de connexion', 'error');
+    }
+}
+
+// Signature canvas (same pattern as presence.ejs)
+(function() {
+    var isDrawing = false, hasDrawn = false, lastX = 0, lastY = 0;
+    var overlay = document.getElementById('sigOverlay');
+    var canvas = document.getElementById('sigCanvas');
+    var ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        var wrap = document.getElementById('sigCanvasWrap');
+        var rect = wrap.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = 200;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = '#1f2937';
+    }
+
+    function getPos(e) {
+        var rect = canvas.getBoundingClientRect();
+        var scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
+        if (e.touches && e.touches.length > 0) {
+            return { x: (e.touches[0].clientX - rect.left) * scaleX, y: (e.touches[0].clientY - rect.top) * scaleY };
+        }
+        return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+    }
+
+    function startDraw(e) { e.preventDefault(); isDrawing = true; var pos = getPos(e); lastX = pos.x; lastY = pos.y; ctx.beginPath(); ctx.moveTo(lastX, lastY); }
+    function draw(e) { if (!isDrawing) return; e.preventDefault(); var pos = getPos(e); ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(pos.x, pos.y); ctx.stroke(); lastX = pos.x; lastY = pos.y; hasDrawn = true; }
+    function stopDraw(e) { if (e) e.preventDefault(); isDrawing = false; }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDraw);
+    canvas.addEventListener('mouseleave', stopDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', stopDraw, { passive: false });
+    canvas.addEventListener('touchcancel', stopDraw, { passive: false });
+
+    window.openSignModal = function() {
+        hasDrawn = false;
+        overlay.classList.add('open');
+        setTimeout(resizeCanvas, 50);
+    };
+
+    window.closeSignModal = function() {
+        overlay.classList.remove('open');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hasDrawn = false;
+    };
+
+    window.clearCanvas = function() { ctx.clearRect(0, 0, canvas.width, canvas.height); hasDrawn = false; };
+
+    window.submitSignature = function() {
+        if (!hasDrawn) { alert('Veuillez dessiner votre signature.'); return; }
+
+        var btn = document.getElementById('sigSubmitBtn');
+        btn.disabled = true; btn.textContent = 'Envoi...';
+
+        var signatureData = canvas.toDataURL('image/png');
+
+        <% if (entretien) { %>
+        fetch('/formateur/entretien/<%= entretien.id %>/signer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ signature_data: signatureData })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) { window.location.reload(); }
+            else { alert(data.error || 'Erreur'); btn.disabled = false; btn.textContent = 'Valider'; }
+        })
+        .catch(function() { alert('Erreur de connexion'); btn.disabled = false; btn.textContent = 'Valider'; });
+        <% } else { %>
+        alert('Veuillez d\'abord enregistrer l\'entretien avant de signer.');
+        btn.disabled = false; btn.textContent = 'Valider';
+        closeSignModal();
+        <% } %>
+    };
+
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) closeSignModal(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && overlay.classList.contains('open')) closeSignModal(); });
+})();
+</script>
+
+<%- include('../partials/footer') %>

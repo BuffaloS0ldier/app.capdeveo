@@ -1,0 +1,113 @@
+<%- include('../partials/header', { user }) %>
+
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css' rel='stylesheet' />
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/fr.global.min.js'></script>
+
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6"><i class="bi bi-calendar"></i> Mon calendrier de formations</h1>
+
+    <div class="bg-white rounded-lg shadow p-6">
+        <div id='calendar'></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('calendar');
+
+    const eventsData = [
+        <% if (inscriptions && inscriptions.length > 0) { %>
+            <% let eventIndex = 0; %>
+            <% inscriptions.forEach((inscription) => { %>
+                <% if (inscription.use_multiple_dates && inscription.dates_formation && inscription.dates_formation.length > 0) { %>
+                    <% inscription.dates_formation.forEach((date_info) => { %>
+                        <% if (eventIndex > 0) { %>,<% } %>
+                        {
+                            title: '<%= inscription.formation.nom %> - <%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>',
+                            start: '<%= new Date(date_info.date_formation).toISOString().split('T')[0] %>',
+                            allDay: true,
+                            color: '#10b981',
+                            extendedProps: {
+                                stagiaire: '<%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>',
+                                formation: '<%= inscription.formation.nom %>',
+                                lien_meeting: '<%= inscription.lien_meeting || "" %>',
+                                multipleDates: true,
+                                dateStatus: '<%= date_info.statut || "planifie" %>'
+                            }
+                        }
+                        <% eventIndex++; %>
+                    <% }); %>
+                <% } else if (inscription.date_debut) { %>
+                    <% if (eventIndex > 0) { %>,<% } %>
+                    {
+                        title: '<%= inscription.formation.nom %> - <%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>',
+                        start: '<%= new Date(inscription.date_debut).toISOString().split('T')[0] %>',
+                        <% if (inscription.date_fin) { %>
+                        end: '<%= new Date(inscription.date_fin).toISOString().split('T')[0] %>',
+                        <% } %>
+                        allDay: true,
+                        color: '#10b981',
+                        extendedProps: {
+                            stagiaire: '<%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %>',
+                            formation: '<%= inscription.formation.nom %>',
+                            lien_meeting: '<%= inscription.lien_meeting || "" %>',
+                            multipleDates: false
+                        }
+                    }
+                    <% eventIndex++; %>
+                <% } %>
+            <% }); %>
+        <% } %>
+    ];
+
+    console.log('📅 Événements du calendrier:', eventsData);
+    console.log('📊 Nombre d\'événements:', eventsData.length);
+
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        locale: 'fr',
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
+        },
+        buttonText: {
+            today: 'Aujourd\'hui',
+            month: 'Mois',
+            week: 'Semaine',
+            day: 'Jour',
+            list: 'Liste'
+        },
+        height: 'auto',
+        events: eventsData,
+        eventDidMount: function(info) {
+            console.log('✅ Événement affiché:', info.event.title);
+        },
+        eventsSet: function(events) {
+            console.log('📋 Événements chargés dans le calendrier:', events.length);
+        },
+        eventClick: function(info) {
+            let details = 'Formation: ' + info.event.extendedProps.formation + '\\n';
+            details += 'Stagiaire: ' + info.event.extendedProps.stagiaire + '\\n';
+            details += 'Début: ' + info.event.start.toLocaleDateString('fr-FR');
+            if (info.event.end) {
+                details += '\\nFin: ' + info.event.end.toLocaleDateString('fr-FR');
+            }
+            
+            if (info.event.extendedProps.lien_meeting) {
+                details += '\\n\\nRejoindre la visio ?';
+                if (confirm(details)) {
+                    window.open(info.event.extendedProps.lien_meeting, '_blank');
+                }
+            } else {
+                alert(details);
+            }
+        }
+    });
+    
+    calendar.render();
+});
+</script>
+
+<%- include('../partials/footer') %>

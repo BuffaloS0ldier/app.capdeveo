@@ -1,0 +1,231 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-12 max-w-4xl">
+    <h1 class="text-4xl font-bold text-capdeveo-blue mb-8"><i class="bi bi-shield-check"></i> Politique de Confidentialité</h1>
+
+    <div class="bg-white rounded-lg shadow-lg p-8 space-y-6">
+        <div class="bg-blue-50 border-l-4 border-capdeveo-blue p-4 mb-6">
+            <p class="text-gray-700">
+                <strong>Dernière mise à jour :</strong> <%= new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) %>
+            </p>
+            <p class="text-gray-700 mt-2">
+                CAPDEVEO s'engage à protéger la vie privée et les données personnelles de ses utilisateurs.
+                Cette politique de confidentialité explique comment nous collectons, utilisons et protégeons vos informations.
+            </p>
+        </div>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">1. Responsable du traitement des données</h2>
+            <p class="text-gray-700">
+                Le responsable du traitement des données personnelles est :<br><br>
+                <strong>CAPDEVEO</strong><br>
+                81 rue Réaumur, 75002 Paris<br>
+                Email : <a href="mailto:formation@capdeveo.fr" class="text-capdeveo-blue hover:underline">formation@capdeveo.fr</a><br>
+                Téléphone : 01 39 95 10 01
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">2. Données collectées</h2>
+            <p class="text-gray-700 mb-4">
+                Dans le cadre de l'utilisation de notre plateforme de gestion de formation, nous collectons les données suivantes :
+            </p>
+
+            <div class="bg-gray-50 p-4 rounded-lg">
+                <h3 class="font-bold text-gray-800 mb-2">Données d'identification :</h3>
+                <ul class="list-disc list-inside text-gray-700 space-y-1 ml-4">
+                    <li>Nom et prénom</li>
+                    <li>Adresse email</li>
+                    <li>Numéro de téléphone</li>
+                </ul>
+            </div>
+
+            <div class="bg-gray-50 p-4 rounded-lg mt-4">
+                <h3 class="font-bold text-gray-800 mb-2">Données de connexion :</h3>
+                <ul class="list-disc list-inside text-gray-700 space-y-1 ml-4">
+                    <li>Adresse IP</li>
+                    <li>Cookies fonctionnels</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">3. Finalités du traitement</h2>
+            <p class="text-gray-700 mb-3">
+                Vos données personnelles sont collectées et traitées pour les finalités suivantes :
+            </p>
+            <ul class="list-disc list-inside text-gray-700 space-y-2 ml-4">
+                <li>Création et gestion de votre compte utilisateur</li>
+                <li>Envoi de newsletters (avec votre consentement)</li>
+                <li>Facturation des formations</li>
+                <li>Gestion interne et amélioration de nos services</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">4. Base légale du traitement</h2>
+            <p class="text-gray-700">
+                Le traitement de vos données personnelles repose sur les bases légales suivantes :
+            </p>
+            <ul class="list-disc list-inside text-gray-700 space-y-2 ml-4 mt-3">
+                <li><strong>Exécution du contrat :</strong> Création de compte et facturation des formations</li>
+                <li><strong>Consentement :</strong> Envoi de newsletters</li>
+                <li><strong>Intérêt légitime :</strong> Gestion interne et cookies fonctionnels</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">5. Destinataires des données</h2>
+            <p class="text-gray-700">
+                Vos données personnelles sont traitées uniquement par CAPDEVEO. Elles ne sont transmises à aucun tiers.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">6. Durée de conservation</h2>
+            <p class="text-gray-700">
+                Vos données personnelles sont conservées pendant une durée de <strong>5 ans après la fin de votre formation</strong>, conformément aux obligations légales et comptables.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">7. Vos droits</h2>
+            <p class="text-gray-700 mb-3">
+                Conformément au RGPD et à la loi Informatique et Libertés, vous disposez des droits suivants :
+            </p>
+
+            <div class="space-y-3">
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit d'accès</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez demander l'accès à toutes vos données personnelles</p>
+                </div>
+
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit de rectification</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez demander la correction de données inexactes</p>
+                </div>
+
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit à l'effacement</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez demander la suppression de vos données (sous conditions)</p>
+                </div>
+
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit à la limitation du traitement</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez demander la limitation du traitement de vos données</p>
+                </div>
+
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit à la portabilité</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez recevoir vos données dans un format structuré</p>
+                </div>
+
+                <div class="border-l-4 border-capdeveo-yellow pl-4">
+                    <h4 class="font-bold text-gray-800">Droit d'opposition</h4>
+                    <p class="text-gray-700 text-sm">Vous pouvez vous opposer au traitement de vos données (sous conditions)</p>
+                </div>
+            </div>
+
+            <div class="bg-capdeveo-blue p-4 rounded-lg mt-4">
+                <p class="text-white">
+                    <strong>Pour exercer vos droits :</strong><br>
+                    Envoyez un email à <a href="mailto:formation@capdeveo.fr" class="text-white hover:underline font-bold">formation@capdeveo.fr</a>
+                    en précisant votre demande et en joignant une copie de votre pièce d'identité.
+                </p>
+                <p class="text-white mt-2">
+                    Nous nous engageons à vous répondre dans un délai d'un mois maximum.
+                </p>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">8. Sécurité des données</h2>
+            <p class="text-gray-700">
+                CAPDEVEO met en œuvre toutes les mesures techniques et organisationnelles appropriées pour assurer la sécurité de vos données personnelles :
+            </p>
+            <ul class="list-disc list-inside text-gray-700 space-y-2 ml-4 mt-3">
+                <li>Cryptage des mots de passe avec bcrypt</li>
+                <li>Connexions sécurisées HTTPS</li>
+                <li>Hébergement sécurisé avec sauvegardes régulières</li>
+                <li>Accès restreint aux données selon les rôles et permissions</li>
+                <li>Journalisation des actions sensibles</li>
+                <li>Mise à jour régulière des systèmes de sécurité</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">9. Cookies</h2>
+            <p class="text-gray-700">
+                Notre plateforme utilise des cookies essentiels pour :
+            </p>
+            <ul class="list-disc list-inside text-gray-700 space-y-2 ml-4 mt-3">
+                <li>Gérer votre session de connexion</li>
+                <li>Assurer la sécurité de l'authentification</li>
+                <li>Mémoriser vos préférences</li>
+            </ul>
+            <p class="text-gray-700 mt-3">
+                Ces cookies sont strictement nécessaires au fonctionnement de la plateforme et ne nécessitent pas votre consentement préalable.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">10. Transferts de données hors UE</h2>
+            <p class="text-gray-700">
+                Vos données personnelles sont hébergées en France et ne font l'objet d'aucun transfert hors de l'Union Européenne.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">11. Réclamation</h2>
+            <p class="text-gray-700">
+                Si vous estimez que vos droits ne sont pas respectés, vous pouvez introduire une réclamation auprès de la CNIL :
+            </p>
+            <div class="bg-gray-50 p-4 rounded-lg mt-3">
+                <p class="text-gray-700">
+                    <strong>Commission Nationale de l'Informatique et des Libertés (CNIL)</strong><br>
+                    3 Place de Fontenoy - TSA 80715<br>
+                    75334 PARIS CEDEX 07<br>
+                    Téléphone : 01 53 73 22 22<br>
+                    Site web : <a href="https://www.cnil.fr" target="_blank" class="text-capdeveo-blue hover:underline">www.cnil.fr</a>
+                </p>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">12. Modifications de la politique</h2>
+            <p class="text-gray-700">
+                CAPDEVEO se réserve le droit de modifier cette politique de confidentialité à tout moment.
+                Toute modification sera portée à votre connaissance via la plateforme ou par email.
+                La date de dernière mise à jour est indiquée en haut de cette page.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">13. Contact</h2>
+            <p class="text-gray-700">
+                Pour toute question concernant cette politique de confidentialité ou le traitement de vos données personnelles,
+                vous pouvez nous contacter :
+            </p>
+            <div class="bg-capdeveo-blue p-4 rounded-lg mt-3">
+                <p class="text-white">
+                    <strong>CAPDEVEO</strong><br>
+                    Email : <a href="mailto:formation@capdeveo.fr" class="text-white hover:underline font-bold">formation@capdeveo.fr</a><br>
+                    Téléphone : 01 39 95 10 01<br>
+                    Adresse : 81 rue Réaumur, 75002 Paris
+                </p>
+            </div>
+        </section>
+
+        <p class="text-sm text-gray-500 mt-8 pt-6 border-t border-gray-200">
+            Dernière mise à jour : <%= new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) %>
+        </p>
+    </div>
+
+    <div class="mt-8 text-center">
+        <a href="javascript:history.back()" class="inline-block bg-capdeveo-blue text-white px-6 py-3 rounded-lg hover:bg-opacity-90 transition">
+            <i class="bi bi-arrow-left"></i> Retour
+        </a>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

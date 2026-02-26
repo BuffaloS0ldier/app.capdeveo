@@ -1,0 +1,38 @@
+    </main>
+
+    <footer style="background: linear-gradient(135deg, #3885C6 0%, #2a6ba3 100%);" class="text-white mt-12 py-8 shadow-lg">
+        <div class="container mx-auto px-4">
+            <!-- Contenu principal du footer -->
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <!-- Copyright -->
+                <div>
+                    <p class="text-sm">© <%= new Date().getFullYear() %> <span class="font-bold">Capdeveo</span></p>
+                </div>
+
+                <!-- Liens légaux -->
+                <div class="flex flex-wrap justify-center gap-4 text-sm">
+                    <a href="/mentions-legales" class="hover:text-capdeveo-yellow transition-colors duration-200 flex items-center gap-1">
+                        <i class="bi bi-file-text"></i>
+                        <span>Mentions légales</span>
+                    </a>
+                    <span class="text-white/40">•</span>
+                    <a href="/politique-confidentialite" class="hover:text-capdeveo-yellow transition-colors duration-200 flex items-center gap-1">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Confidentialité</span>
+                    </a>
+                    <span class="text-white/40">•</span>
+                    <a href="mailto:contact@capdeveo.fr" class="hover:text-capdeveo-yellow transition-colors duration-200 flex items-center gap-1">
+                        <i class="bi bi-envelope"></i>
+                        <span>Contact</span>
+                    </a>
+                </div>
+
+                <!-- Badge -->
+                <div class="text-xs opacity-75">
+                    Plateforme de formation
+                </div>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <div class="mb-6">
+        <a href="/formateur/evaluations" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour aux evaluations
+        </a>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-table text-capdeveo-blue"></i> Evaluation groupe
+            </h1>
+            <p class="text-gray-600 mt-1">Formation: <strong><%= formation.nom %></strong></p>
+        </div>
+    </div>
+
+    <!-- Encart d'aide -->
+    <details class="bg-blue-50 border border-blue-200 rounded-lg mb-6">
+        <summary class="px-4 py-3 text-blue-800 text-sm font-medium cursor-pointer">
+            <i class="bi bi-info-circle-fill"></i> Comment utiliser le mode groupe ?
+        </summary>
+        <div class="px-4 pb-3 text-blue-700 text-sm">
+            <ul class="list-disc ml-4 space-y-1">
+                <li>Remplissez le tableau pour tous les stagiaires d'un coup</li>
+                <li>Ajustez la note avec le champ numerique et selectionnez le statut</li>
+                <li>Utilisez les suggestions de commentaires en cliquant sur le bouton template</li>
+                <li>Cliquez sur "Sauvegarder tout" en bas pour enregistrer toutes les evaluations</li>
+            </ul>
+        </div>
+    </details>
+
+    <% if (inscriptions && inscriptions.length > 0) { %>
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Stagiaire</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700 w-28">Note /20</th>
+                            <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700 w-40">Statut</th>
+                            <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Commentaire</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <% inscriptions.forEach(function(insc) {
+                            var existingEval = evaluationsMap[insc.id] || {};
+                        %>
+                            <tr class="groupe-row hover:bg-gray-50" data-inscription-id="<%= insc.id %>">
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-8 h-8 rounded-full bg-capdeveo-blue text-white flex items-center justify-center font-bold text-xs">
+                                            <%= insc.stagiaire.prenom.charAt(0) %><%= insc.stagiaire.nom.charAt(0) %>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium text-gray-800 text-sm"><%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %></p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <input type="number" class="groupe-note w-20 px-2 py-1.5 border border-gray-300 rounded-lg text-center text-sm font-medium"
+                                           min="0" max="20" step="0.5" value="<%= existingEval.note_globale || '' %>" placeholder="--">
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <select class="groupe-statut px-2 py-1.5 border border-gray-300 rounded-lg text-sm">
+                                        <option value="">--</option>
+                                        <option value="acquis" <%= existingEval.statut === 'acquis' ? 'selected' : '' %>>Acquis</option>
+                                        <option value="partiel" <%= existingEval.statut === 'partiel' ? 'selected' : '' %>>Partiel</option>
+                                        <option value="non_acquis" <%= existingEval.statut === 'non_acquis' ? 'selected' : '' %>>Non acquis</option>
+                                        <option value="en_cours" <%= existingEval.statut === 'en_cours' ? 'selected' : '' %>>En cours</option>
+                                    </select>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex gap-2">
+                                        <input type="text" class="groupe-commentaire flex-1 px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
+                                               value="<%= existingEval.commentaire || '' %>" placeholder="Commentaire...">
+                                        <div class="relative">
+                                            <button type="button" class="px-2 py-1.5 border border-gray-300 rounded-lg text-gray-500 hover:bg-gray-50 text-sm"
+                                                    onclick="this.nextElementSibling.classList.toggle('hidden')">
+                                                <i class="bi bi-chat-quote"></i>
+                                            </button>
+                                            <div class="hidden absolute right-0 top-full mt-1 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                                                <% templates.forEach(function(t) { %>
+                                                    <button type="button" class="block w-full text-left px-3 py-2 text-xs hover:bg-gray-50 border-b border-gray-100"
+                                                            onclick="this.closest('.groupe-row').querySelector('.groupe-commentaire').value = '<%= t.texte.replace(/'/g, "\\'") %>'; this.closest('.hidden, [class*=hidden]') && this.closest('div.absolute').classList.add('hidden');">
+                                                        <span class="font-medium text-gray-600"><%= t.categorie %>:</span> <%= t.texte.substring(0, 80) %><%= t.texte.length > 80 ? '...' : '' %>
+                                                    </button>
+                                                <% }); %>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Bouton sauvegarder -->
+        <div class="mt-6 flex justify-end">
+            <button onclick="sauvegarderTout()" id="saveAllBtn"
+                    class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-medium text-lg transition">
+                <i class="bi bi-save"></i> Sauvegarder tout
+            </button>
+        </div>
+
+        <div id="alertContainer" class="mt-4"></div>
+
+    <% } else { %>
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <p class="text-gray-600">Aucun stagiaire dans cette formation.</p>
+        </div>
+    <% } %>
+</div>
+
+<script>
+async function sauvegarderTout() {
+    var rows = document.querySelectorAll('.groupe-row');
+    var btn = document.getElementById('saveAllBtn');
+    btn.disabled = true;
+    btn.textContent = 'Sauvegarde en cours...';
+
+    var errors = [];
+    var saved = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var inscriptionId = row.dataset.inscriptionId;
+        var note = row.querySelector('.groupe-note').value;
+        var statut = row.querySelector('.groupe-statut').value;
+        var commentaire = row.querySelector('.groupe-commentaire').value.trim();
+
+        if (!statut) continue; // skip empty rows
+
+        try {
+            var response = await fetch('/formateur/evaluations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    inscription_id: inscriptionId,
+                    note_globale: note || null,
+                    statut: statut,
+                    commentaire: commentaire
+                })
+            });
+            var result = await response.json();
+            if (result.success) {
+                saved++;
+                row.classList.add('bg-green-50');
+            } else {
+                errors.push(row.querySelector('.font-medium').textContent + ': ' + (result.error || 'Echec'));
+            }
+        } catch (e) {
+            errors.push('Erreur connexion');
+        }
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Sauvegarder tout';
+
+    var container = document.getElementById('alertContainer');
+    var div = document.createElement('div');
+    if (errors.length === 0) {
+        div.className = 'bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg text-sm font-medium';
+        div.textContent = saved + ' evaluation(s) sauvegardee(s) avec succes !';
+    } else {
+        div.className = 'bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm font-medium';
+        div.textContent = 'Erreurs: ' + errors.join(', ');
+    }
+    container.replaceChildren(div);
+    setTimeout(function() { container.replaceChildren(); }, 5000);
+}
+</script>
+
+<%- include('../partials/footer') %>
