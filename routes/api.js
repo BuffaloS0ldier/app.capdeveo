@@ -9,7 +9,7 @@ const { isAuthenticated } = require('../middleware/auth');
  */
 const checkAdminApiKey = (req, res, next) => {
     const apiKey = req.headers['x-api-key'];
-    const validApiKey = process.env.ADMIN_API_KEY || 'capdeveo-admin-2025';
+    const validApiKey = process.env.ADMIN_API_KEY;
 
     if (apiKey === validApiKey) {
         return next();
@@ -174,7 +174,10 @@ router.get('/admin/parcours', checkAdminApiKey, async (req, res) => {
                 aps.statut AS auto_pos_statut,
                 sat.id AS satisfaction_id,
                 dip.id AS diplome_id,
-                dip.numero_diplome
+                dip.numero_diplome,
+                (i.formateur_id IS NOT NULL) AS formateur_assigne,
+                i.convocation_envoyee,
+                i.etapes_parcours
             FROM inscriptions i
             JOIN users u ON u.id = i.stagiaire_id
             JOIN formations f ON f.id = i.formation_id
@@ -385,6 +388,23 @@ router.post('/admin/conventions/:id/signer', checkAdminApiKey, async (req, res) 
 router.delete('/admin/conventions/:id', checkAdminApiKey, async (req, res) => {
     try {
         await pool.query(`DELETE FROM conventions WHERE id=$1`, [req.params.id]);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * POST /api/admin/inscriptions/:id/etape
+ * Toggle une étape du parcours manuellement
+ */
+router.post('/admin/inscriptions/:id/etape', checkAdminApiKey, async (req, res) => {
+    try {
+        const { etape, done } = req.body;
+        await pool.query(
+            `UPDATE inscriptions SET etapes_parcours = etapes_parcours || jsonb_build_object($1::text, $2::boolean), updated_at = NOW() WHERE id = $3`,
+            [etape, done, req.params.id]
+        );
         res.json({ success: true });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });

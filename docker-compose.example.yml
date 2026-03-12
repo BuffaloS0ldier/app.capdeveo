@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: capdeveo-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: capdeveo
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - proxy
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    container_name: app-capdeveo
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3011
+      SESSION_SECRET: ${SESSION_SECRET}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/capdeveo
+      EMAIL_HOST: ${EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT}
+      EMAIL_USER: ${EMAIL_USER}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+      EMAIL_FROM: ${EMAIL_FROM}
+      APP_URL: ${APP_URL}
+      ADMIN_API_KEY: ${ADMIN_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - "4000:3011"
+    depends_on:
+      - postgres
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  postgres_data:
+  uploads_data:

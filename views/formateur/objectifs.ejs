@@ -5,145 +5,67 @@
         <a href="/formateur/stagiaires" class="text-capdeveo-blue hover:underline mb-4 inline-block">
             <i class="bi bi-arrow-left"></i> Retour à mes stagiaires
         </a>
-        <h1 class="text-3xl font-bold text-gray-800"><i class="bi bi-list-check"></i> Gestion des objectifs pédagogiques</h1>
-        <p class="text-gray-600 mt-2">
-            Formation: <span class="font-medium"><%= formation.nom %></span>
-        </p>
+        <h1 class="text-3xl font-bold text-gray-800"><i class="bi bi-list-check"></i> Objectifs pédagogiques</h1>
+        <p class="text-gray-600 mt-2">Formation : <span class="font-medium"><%= formation.nom %></span></p>
     </div>
 
     <!-- Messages -->
     <div id="message-container"></div>
 
-    <!-- Bouton pour ajouter un objectif -->
-    <div class="mb-6">
-        <button onclick="showAddObjectifForm()"
-                class="bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-6 py-3 rounded-lg transition flex items-center gap-2">
-            <i class="bi bi-plus-circle"></i> Ajouter un objectif pédagogique
-        </button>
-    </div>
-
-    <!-- Formulaire d'ajout d'objectif (caché par défaut) -->
-    <div id="add-objectif-form" class="bg-white rounded-lg shadow-lg p-6 mb-6 hidden">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">Nouvel objectif pédagogique</h2>
-        <form id="new-objectif-form" onsubmit="submitNewObjectif(event)">
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Titre de l'objectif *
-                    </label>
-                    <input type="text" id="new-titre" name="titre" required
-                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:border-transparent"
-                           placeholder="Ex: Maîtriser les bases de JavaScript">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Description (optionnel)
-                    </label>
-                    <textarea id="new-description" name="description" rows="3"
-                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:border-transparent"
-                              placeholder="Description détaillée de l'objectif..."></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                        Ordre d'affichage
-                    </label>
-                    <input type="number" id="new-ordre" name="ordre" value="<%= (objectifs.length + 1) %>"
-                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:border-transparent">
-                </div>
-
-                <div class="flex gap-3">
-                    <button type="submit"
-                            class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition">
-                        <i class="bi bi-check-circle"></i> Créer l'objectif
-                    </button>
-                    <button type="button" onclick="hideAddObjectifForm()"
-                            class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition">
-                        Annuler
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-
-    <!-- Liste des objectifs existants -->
+    <!-- Liste des objectifs -->
     <% if (objectifs && objectifs.length > 0) { %>
         <div class="space-y-4" id="objectifs-list">
-            <% objectifs.forEach((objectif, index) => { %>
-                <div class="bg-white rounded-lg shadow-lg p-6" id="objectif-<%= objectif.id %>">
+            <% objectifs.forEach((objectif) => { %>
+                <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-6" id="objectif-<%= objectif.id %>">
                     <div class="flex justify-between items-start">
                         <div class="flex-1">
-                            <div class="flex items-center gap-3 mb-3">
-                                <span class="bg-capdeveo-blue text-white px-3 py-1 rounded-full font-bold text-sm">
-                                    #<%= objectif.ordre %>
+                            <div class="flex items-center gap-3 mb-2">
+                                <span class="bg-capdeveo-blue text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">
+                                    <%= objectif.ordre %>
                                 </span>
-                                <h3 class="text-xl font-bold text-gray-800"><%= objectif.titre %></h3>
+                                <h3 class="text-lg font-bold text-gray-800"><%= objectif.titre %></h3>
                                 <% if (objectif.is_active === false) { %>
-                                    <span class="text-xs bg-gray-300 text-gray-700 px-2 py-1 rounded">Désactivé</span>
+                                    <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded">Désactivé</span>
                                 <% } %>
                             </div>
                             <% if (objectif.description) { %>
-                                <p class="text-gray-600 mb-3"><%= objectif.description %></p>
+                                <p class="text-gray-600 text-sm ml-11"><%= objectif.description %></p>
                             <% } %>
-                            <div class="text-sm text-gray-500">
-                                <i class="bi bi-calendar"></i> Créé le <%= new Date(objectif.created_at).toLocaleDateString('fr-FR') %>
-                                <% if (objectif.updated_at && objectif.updated_at !== objectif.created_at) { %>
-                                    | Modifié le <%= new Date(objectif.updated_at).toLocaleDateString('fr-FR') %>
-                                <% } %>
-                            </div>
                         </div>
-
-                        <div class="flex gap-2 ml-4">
+                        <div class="flex gap-2 ml-4 flex-shrink-0">
                             <button onclick="editObjectif('<%= objectif.id %>')"
-                                    class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg transition text-sm flex items-center gap-2">
+                                    class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-lg transition text-sm flex items-center gap-1.5">
                                 <i class="bi bi-pencil"></i> Modifier
-                            </button>
-                            <button data-objectif-id="<%= objectif.id %>"
-                                    data-objectif-titre="<%= objectif.titre %>"
-                                    onclick="deleteObjectif(this.dataset.objectifId, this.dataset.objectifTitre)"
-                                    class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition text-sm flex items-center gap-2">
-                                <i class="bi bi-trash"></i> Supprimer
                             </button>
                         </div>
                     </div>
 
-                    <!-- Formulaire d'édition (caché par défaut) -->
-                    <div id="edit-form-<%= objectif.id %>" class="hidden mt-6 pt-6 border-t border-gray-200">
+                    <!-- Formulaire d'édition -->
+                    <div id="edit-form-<%= objectif.id %>" class="hidden mt-5 pt-5 border-t border-gray-100">
                         <form onsubmit="submitEditObjectif(event, '<%= objectif.id %>')">
                             <div class="space-y-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Titre *</label>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Titre *</label>
                                     <input type="text" name="titre" value="<%= objectif.titre %>" required
-                                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
+                                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
-                                    <textarea name="description" rows="3"
-                                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue"><%= objectif.description || '' %></textarea>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Description</label>
+                                    <textarea name="description" rows="2"
+                                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:outline-none"><%= objectif.description || '' %></textarea>
                                 </div>
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Ordre</label>
-                                        <input type="number" name="ordre" value="<%= objectif.ordre %>" required
-                                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
-                                    </div>
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-2">Statut</label>
-                                        <select name="is_active"
-                                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
-                                            <option value="true" <%= objectif.is_active !== false ? 'selected' : '' %>>Actif</option>
-                                            <option value="false" <%= objectif.is_active === false ? 'selected' : '' %>>Désactivé</option>
-                                        </select>
-                                    </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Ordre</label>
+                                    <input type="number" name="ordre" value="<%= objectif.ordre %>" required
+                                           class="w-32 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:outline-none">
                                 </div>
                                 <div class="flex gap-3">
                                     <button type="submit"
-                                            class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition">
+                                            class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg transition text-sm">
                                         <i class="bi bi-check-circle"></i> Enregistrer
                                     </button>
                                     <button type="button" onclick="cancelEdit('<%= objectif.id %>')"
-                                            class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg transition">
+                                            class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg transition text-sm">
                                         Annuler
                                     </button>
                                 </div>
@@ -154,146 +76,59 @@
             <% }); %>
         </div>
     <% } else { %>
-        <div class="bg-white rounded-lg shadow p-8 text-center">
-            <i class="bi bi-inbox text-6xl text-gray-400 mb-4"></i>
-            <p class="text-gray-600 text-lg mb-4">Aucun objectif pédagogique défini pour cette formation.</p>
-            <p class="text-gray-500">Cliquez sur le bouton ci-dessus pour créer votre premier objectif.</p>
+        <div class="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <i class="bi bi-list-check text-5xl text-gray-300 mb-4 block"></i>
+            <p class="text-gray-500">Aucun objectif pédagogique défini pour cette formation.</p>
         </div>
     <% } %>
 </div>
 
 <script>
-const formationId = '<%= formation.id %>';
-
-function showMessage(message, type = 'success') {
+function showMessage(message, type) {
     const container = document.getElementById('message-container');
-    const bgColor = type === 'success' ? 'bg-green-100 border-green-400 text-green-700' : 'bg-red-100 border-red-400 text-red-700';
-    container.innerHTML = `
-        <div class="${bgColor} border px-4 py-3 rounded relative mb-6" role="alert">
-            <span class="block sm:inline">${message}</span>
-        </div>
-    `;
-    setTimeout(() => {
-        container.innerHTML = '';
-    }, 5000);
+    const div = document.createElement('div');
+    div.className = (type === 'error'
+        ? 'bg-red-50 border-red-300 text-red-800'
+        : 'bg-green-50 border-green-300 text-green-800')
+        + ' border px-4 py-3 rounded-lg mb-6 text-sm';
+    div.textContent = message;
+    container.textContent = '';
+    container.appendChild(div);
+    setTimeout(() => { container.textContent = ''; }, 4000);
 }
 
-function showAddObjectifForm() {
-    document.getElementById('add-objectif-form').classList.remove('hidden');
-    document.getElementById('new-titre').focus();
+function editObjectif(id) {
+    document.getElementById('edit-form-' + id).classList.remove('hidden');
 }
 
-function hideAddObjectifForm() {
-    document.getElementById('add-objectif-form').classList.add('hidden');
-    document.getElementById('new-objectif-form').reset();
-}
-
-async function submitNewObjectif(event) {
-    event.preventDefault();
-    const form = event.target;
-    const formData = new FormData(form);
-
-    try {
-        const response = await fetch('/formateur/objectifs', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                formation_id: formationId,
-                titre: formData.get('titre'),
-                description: formData.get('description'),
-                ordre: parseInt(formData.get('ordre'))
-            })
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-            showMessage('Objectif créé avec succès !', 'success');
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-        } else {
-            showMessage('Erreur lors de la création de l\'objectif: ' + (result.error || 'Erreur inconnue'), 'error');
-        }
-    } catch (error) {
-        showMessage('Erreur lors de la création de l\'objectif', 'error');
-        console.error(error);
-    }
-}
-
-function editObjectif(objectifId) {
-    document.getElementById('edit-form-' + objectifId).classList.remove('hidden');
-}
-
-function cancelEdit(objectifId) {
-    document.getElementById('edit-form-' + objectifId).classList.add('hidden');
+function cancelEdit(id) {
+    document.getElementById('edit-form-' + id).classList.add('hidden');
 }
 
 async function submitEditObjectif(event, objectifId) {
     event.preventDefault();
     const form = event.target;
     const formData = new FormData(form);
-
     try {
-        const response = await fetch('/formateur/objectifs/' + objectifId, {
+        const res = await fetch('/formateur/objectifs/' + objectifId, {
             method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 titre: formData.get('titre'),
                 description: formData.get('description'),
                 ordre: parseInt(formData.get('ordre')),
-                is_active: formData.get('is_active') === 'true'
+                is_active: true
             })
         });
-
-        const result = await response.json();
-
+        const result = await res.json();
         if (result.success) {
-            showMessage('Objectif mis à jour avec succès !', 'success');
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
+            showMessage('Objectif mis à jour');
+            setTimeout(() => window.location.reload(), 800);
         } else {
-            showMessage('Erreur lors de la mise à jour: ' + (result.error || 'Erreur inconnue'), 'error');
+            showMessage('Erreur : ' + (result.error || 'Erreur inconnue'), 'error');
         }
-    } catch (error) {
-        showMessage('Erreur lors de la mise à jour', 'error');
-        console.error(error);
-    }
-}
-
-async function deleteObjectif(objectifId, titre) {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer l\'objectif "' + titre + '" ?\n\nAttention : Toutes les évaluations associées seront également supprimées.')) {
-        return;
-    }
-
-    try {
-        const response = await fetch('/formateur/objectifs/' + objectifId, {
-            method: 'DELETE'
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-            showMessage('Objectif supprimé avec succès', 'success');
-            document.getElementById('objectif-' + objectifId).remove();
-
-            // Si plus d'objectifs, recharger la page pour afficher le message vide
-            if (document.querySelectorAll('#objectifs-list > div').length === 0) {
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1000);
-            }
-        } else {
-            showMessage('Erreur lors de la suppression: ' + (result.error || 'Erreur inconnue'), 'error');
-        }
-    } catch (error) {
-        showMessage('Erreur lors de la suppression', 'error');
-        console.error(error);
+    } catch (e) {
+        showMessage('Erreur de connexion', 'error');
     }
 }
 </script>

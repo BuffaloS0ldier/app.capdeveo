@@ -4,6 +4,7 @@ const db = require('../config/db');
 const pool = require('../config/postgres');
 const { isAuthenticated, isFormateur } = require('../middleware/auth');
 const objectifsDb = require('../utils/objectifsDb');
+const { generateObjectifsPedagogiques } = require('../services/aiService');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -929,6 +930,54 @@ router.get('/objectifs/:formationId', async (req, res) => {
             error: 'Erreur serveur',
             message: 'Une erreur est survenue.'
         });
+    }
+});
+
+/**
+ * POST /formateur/objectifs/generate/:formationId
+ * Génère automatiquement les objectifs pédagogiques via IA
+ */
+router.post('/objectifs/generate/:formationId', async (req, res) => {
+    try {
+        const { formationId } = req.params;
+        const { regenerate } = req.body;
+
+        // Récupérer la formation
+        const formationResult = await pool.query('SELECT * FROM formations WHERE id = $1', [formationId]);
+        if (formationResult.rows.length === 0) {
+            return res.status(404).json({ success: false, error: 'Formation introuvable' });
+        }
+        const formation = formationResult.rows[0];
+
+        // Si regenerate=false et qu'il y a déjà des objectifs, refuser
+        if (!regenerate) {
+            const existing = await pool.query(
+                'SELECT COUNT(*) FROM objectifs_pedagogiques WHERE formation_id = $1',
+                [formationId]
+            );
+            if (parseInt(existing.rows[0].count) > 0) {
+                return res.status(400).json({ success: false, error: 'Des objectifs existent déjà. Utiliser regenerate=true pour régénérer.' });
+            }
+        }
+
+        // Générer via IA
+        const generated = await generateObjectifsPedagogiques(formation);
+
+        // Supprimer les anciens objectifs
+        await pool.query('DELETE FROM objectifs_pedagogiques WHERE formation_id = $1', [formationId]);
+
+        // Insérer les nouveaux
+        for (const obj of generated) {
+            await pool.query(
+                'INSERT INTO objectifs_pedagogiques (formation_id, titre, description, ordre) VALUES ($1, $2, $3, $4)',
+                [formationId, obj.titre, obj.description || null, obj.ordre || 0]
+            );
+        }
+
+        res.json({ success: true, count: generated.length });
+    } catch (error) {
+        console.error('Erreur génération IA objectifs:', error);
+        res.status(500).json({ success: false, error: error.message });
     }
 });
 

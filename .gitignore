@@ -3,3 +3,5 @@ node_modules/
 *.sql
 proxy_cache_dir/
 uploads/
+docker-compose.yml
+.claude/
