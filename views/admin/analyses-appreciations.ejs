@@ -1,0 +1,456 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <!-- En-tête -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-1">
+            <i class="bi bi-bar-chart-line"></i> Analyse des Appréciations &amp; Réclamations
+        </h1>
+        <p class="text-gray-500 text-sm">
+            <i class="bi bi-award"></i> NC#12 Qualiopi &mdash; Indicateur 32 &ndash; Critère 7
+        </p>
+    </div>
+
+    <!-- Messages flash -->
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-check-circle-fill"></i>
+            <%= success %>
+        </div>
+    <% } %>
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- ===== SECTION 1 : Chiffres clés ===== -->
+    <section class="mb-8">
+        <h2 class="text-xl font-semibold text-gray-700 mb-4">
+            <i class="bi bi-grid-1x2"></i> Chiffres clés
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+            <!-- Note globale stagiaires -->
+            <%
+                const moyGlobale = parseFloat(statsStagiaires.moy_globale) || 0;
+                let noteColorClass = 'text-red-600';
+                let noteBgClass = 'bg-red-50 border-red-200';
+                let noteIconClass = 'bi-emoji-frown text-red-400';
+                if (moyGlobale >= 4) {
+                    noteColorClass = 'text-green-600';
+                    noteBgClass = 'bg-green-50 border-green-200';
+                    noteIconClass = 'bi-emoji-smile text-green-400';
+                } else if (moyGlobale >= 3) {
+                    noteColorClass = 'text-yellow-600';
+                    noteBgClass = 'bg-yellow-50 border-yellow-200';
+                    noteIconClass = 'bi-emoji-neutral text-yellow-400';
+                }
+            %>
+            <div class="bg-white rounded-xl shadow border <%= noteBgClass %> p-5 flex flex-col items-center text-center">
+                <i class="bi <%= noteIconClass %> text-4xl mb-2"></i>
+                <div class="text-5xl font-extrabold <%= noteColorClass %> leading-none">
+                    <%= moyGlobale.toFixed(2) %>
+                </div>
+                <div class="text-gray-500 text-sm mt-2 font-medium">Note globale stagiaires</div>
+                <div class="text-gray-400 text-xs">/5</div>
+            </div>
+
+            <!-- Nb questionnaires stagiaires -->
+            <div class="bg-white rounded-xl shadow border border-blue-200 bg-blue-50 p-5 flex flex-col items-center text-center">
+                <i class="bi bi-people-fill text-4xl text-blue-400 mb-2"></i>
+                <div class="text-5xl font-extrabold text-blue-600 leading-none">
+                    <%= statsStagiaires.nb_total || 0 %>
+                </div>
+                <div class="text-gray-500 text-sm mt-2 font-medium">Questionnaires stagiaires</div>
+            </div>
+
+            <!-- Nb questionnaires formateurs -->
+            <div class="bg-white rounded-xl shadow border border-purple-200 bg-purple-50 p-5 flex flex-col items-center text-center">
+                <i class="bi bi-person-badge-fill text-4xl text-purple-400 mb-2"></i>
+                <div class="text-5xl font-extrabold text-purple-600 leading-none">
+                    <%= statsFormateurs.nb_total || 0 %>
+                </div>
+                <div class="text-gray-500 text-sm mt-2 font-medium">Questionnaires formateurs</div>
+            </div>
+
+            <!-- Tickets -->
+            <div class="bg-white rounded-xl shadow border border-orange-200 bg-orange-50 p-5 flex flex-col items-center text-center">
+                <i class="bi bi-ticket-perforated-fill text-4xl text-orange-400 mb-2"></i>
+                <div class="text-4xl font-extrabold text-orange-600 leading-none">
+                    <%= statsTickets.total || 0 %>
+                </div>
+                <div class="text-gray-500 text-sm mt-2 font-medium">Réclamations / tickets</div>
+                <div class="text-xs mt-1 font-semibold">
+                    <span class="text-green-600"><%= statsTickets.resolus || 0 %> résolus</span>
+                    <% if ((statsTickets.total || 0) > 0) { %>
+                    &mdash;
+                    <span class="text-orange-500"><%= (statsTickets.total || 0) - (statsTickets.resolus || 0) %> en cours</span>
+                    <% } %>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ===== SECTION 2 : Notes par critère (barres CSS) ===== -->
+    <section class="mb-8">
+        <h2 class="text-xl font-semibold text-gray-700 mb-4">
+            <i class="bi bi-sliders"></i> Notes par critère (stagiaires)
+        </h2>
+        <div class="bg-white rounded-xl shadow p-6 space-y-5">
+            <%
+                const criteres = [
+                    { label: 'Contenu de la formation',   icon: 'bi-journal-bookmark-fill', val: statsStagiaires.moy_contenu },
+                    { label: 'Qualité du formateur',      icon: 'bi-person-check-fill',     val: statsStagiaires.moy_formateur },
+                    { label: 'Support pédagogique',       icon: 'bi-file-earmark-richtext',  val: statsStagiaires.moy_support },
+                    { label: 'Organisation',              icon: 'bi-calendar2-check-fill',   val: statsStagiaires.moy_organisation },
+                    { label: 'Recommandation',            icon: 'bi-hand-thumbs-up-fill',    val: statsStagiaires.moy_recommandation },
+                ];
+            %>
+            <% criteres.forEach(c => { %>
+                <%
+                    const note = parseFloat(c.val) || 0;
+                    const pct  = Math.min(100, (note / 5) * 100).toFixed(1);
+                    let barColor = 'bg-red-400';
+                    let textColor = 'text-red-600';
+                    if (note >= 4) { barColor = 'bg-green-500'; textColor = 'text-green-700'; }
+                    else if (note >= 3) { barColor = 'bg-yellow-400'; textColor = 'text-yellow-700'; }
+                %>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-sm font-medium text-gray-700 flex items-center gap-2">
+                            <i class="bi <%= c.icon %> text-gray-400"></i>
+                            <%= c.label %>
+                        </span>
+                        <span class="text-sm font-bold <%= textColor %>">
+                            <%= note.toFixed(2) %> / 5
+                        </span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-5 overflow-hidden">
+                        <div class="<%= barColor %> h-5 rounded-full transition-all duration-500 flex items-center justify-end pr-2"
+                             style="width: <%= pct %>%;">
+                            <% if (pct > 15) { %>
+                                <span class="text-white text-xs font-semibold"><%= pct %>%</span>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+    </section>
+
+    <!-- ===== SECTION 3 : Derniers verbatims ===== -->
+    <section class="mb-8">
+        <h2 class="text-xl font-semibold text-gray-700 mb-4">
+            <i class="bi bi-chat-quote-fill"></i> Derniers verbatims stagiaires
+        </h2>
+        <% const lastVerbatims = (verbatims || []).slice(0, 5); %>
+        <% if (lastVerbatims.length > 0) { %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <% lastVerbatims.forEach(v => { %>
+                    <div class="bg-white rounded-xl shadow border border-gray-100 p-5 flex flex-col gap-3">
+                        <div class="text-indigo-300 text-4xl leading-none">"</div>
+                        <p class="text-gray-700 text-sm italic flex-1">
+                            <%= v.commentaire_global || '(Aucun commentaire)' %>
+                        </p>
+                        <div class="flex items-center justify-between text-xs text-gray-400 mt-2 border-t pt-2">
+                            <span class="flex items-center gap-1">
+                                <i class="bi bi-person-circle"></i>
+                                <%= (v.prenom || '') + ' ' + (v.nom || '') %>
+                            </span>
+                            <span>
+                                <i class="bi bi-calendar3"></i>
+                                <%= v.created_at ? new Date(v.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '-' %>
+                            </span>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } else { %>
+            <div class="bg-white rounded-xl shadow p-8 text-center text-gray-400">
+                <i class="bi bi-chat-square-text text-4xl mb-2"></i>
+                <p>Aucun verbatim disponible pour le moment.</p>
+            </div>
+        <% } %>
+    </section>
+
+    <!-- ===== SECTION 4 : Analyses périodiques ===== -->
+    <section class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-semibold text-gray-700">
+                <i class="bi bi-clipboard2-data-fill"></i> Analyses périodiques enregistrées
+            </h2>
+            <button onclick="document.getElementById('modal-nouvelle-analyse').classList.remove('hidden')"
+                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold flex items-center gap-2 shadow">
+                <i class="bi bi-plus-circle-fill"></i> Saisir une nouvelle analyse
+            </button>
+        </div>
+
+        <% if (analyses && analyses.length > 0) { %>
+            <div class="bg-white rounded-xl shadow overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 border-b">
+                            <th class="px-4 py-3 text-left font-semibold">Période</th>
+                            <th class="px-4 py-3 text-left font-semibold">Date analyse</th>
+                            <th class="px-4 py-3 text-center font-semibold">Stagiaires<br><span class="font-normal text-xs text-gray-400">(rép. / interr.)</span></th>
+                            <th class="px-4 py-3 text-center font-semibold">Note moy.</th>
+                            <th class="px-4 py-3 text-center font-semibold">Réclamations<br><span class="font-normal text-xs text-gray-400">(résolues / total)</span></th>
+                            <th class="px-4 py-3 text-center font-semibold">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <% analyses.forEach(a => { %>
+                            <%
+                                const noteMoy = parseFloat(a.note_moyenne_stagiaires) || 0;
+                                let noteMoyClass = 'text-red-600 bg-red-50';
+                                if (noteMoy >= 4) noteMoyClass = 'text-green-700 bg-green-50';
+                                else if (noteMoy >= 3) noteMoyClass = 'text-yellow-700 bg-yellow-50';
+                            %>
+                            <tr class="hover:bg-gray-50 transition-colors">
+                                <td class="px-4 py-3 font-semibold text-indigo-700">
+                                    <i class="bi bi-calendar-range"></i>
+                                    <%= a.periode || '-' %>
+                                </td>
+                                <td class="px-4 py-3 text-gray-600">
+                                    <%= a.date_analyse ? new Date(a.date_analyse).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-' %>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="font-semibold text-blue-700"><%= a.nb_reponses_stagiaires || 0 %></span>
+                                    <span class="text-gray-400">/</span>
+                                    <span class="text-gray-600"><%= a.nb_stagiaires_interroges || 0 %></span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-3 py-1 rounded-full text-xs font-bold <%= noteMoyClass %>">
+                                        <%= noteMoy ? noteMoy.toFixed(2) : '-' %> / 5
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <% const recTot = a.nb_reclamations || 0; const recRes = a.nb_reclamations_resolues || 0; %>
+                                    <% if (recTot === 0) { %>
+                                        <span class="text-gray-400 text-xs">Aucune</span>
+                                    <% } else { %>
+                                        <span class="text-green-700 font-semibold"><%= recRes %></span>
+                                        <span class="text-gray-400">/</span>
+                                        <span class="text-orange-600 font-semibold"><%= recTot %></span>
+                                    <% } %>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <button onclick="toggleDetail('detail-<%= a.id %>')"
+                                            class="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs mr-1"
+                                            title="Voir le détail">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    <form action="/admin/analyses-appreciations/<%= a.id %>/delete" method="POST" class="inline"
+                                          onsubmit="return confirm('Supprimer cette analyse ? Cette action est irréversible.')">
+                                        <button type="submit"
+                                                class="px-2 py-1 bg-red-100 hover:bg-red-600 hover:text-white text-red-600 rounded text-xs"
+                                                title="Supprimer">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <!-- Ligne de détail dépliable -->
+                            <tr id="detail-<%= a.id %>" class="hidden bg-indigo-50">
+                                <td colspan="6" class="px-6 py-4">
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-700">
+                                        <div>
+                                            <p class="font-semibold text-green-700 mb-1"><i class="bi bi-hand-thumbs-up"></i> Points forts</p>
+                                            <p class="whitespace-pre-wrap text-gray-600"><%= a.points_forts || '—' %></p>
+                                        </div>
+                                        <div>
+                                            <p class="font-semibold text-yellow-700 mb-1"><i class="bi bi-arrow-up-circle"></i> Axes d'amélioration</p>
+                                            <p class="whitespace-pre-wrap text-gray-600"><%= a.axes_amelioration || '—' %></p>
+                                        </div>
+                                        <div>
+                                            <p class="font-semibold text-indigo-700 mb-1"><i class="bi bi-lightning-charge"></i> Actions engagées</p>
+                                            <p class="whitespace-pre-wrap text-gray-600"><%= a.actions_engagees || '—' %></p>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-3">
+                                        <i class="bi bi-clock-history"></i>
+                                        Enregistrée le <%= a.created_at ? new Date(a.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-' %>
+                                    </p>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+        <% } else { %>
+            <div class="bg-white rounded-xl shadow p-8 text-center text-gray-400">
+                <i class="bi bi-clipboard2-x text-4xl mb-3 block"></i>
+                <p>Aucune analyse périodique enregistrée pour le moment.</p>
+                <p class="text-sm mt-1">Cliquez sur "Saisir une nouvelle analyse" pour commencer.</p>
+            </div>
+        <% } %>
+    </section>
+
+</div>
+
+<!-- ===== MODAL : Nouvelle analyse périodique ===== -->
+<div id="modal-nouvelle-analyse"
+     class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+     onclick="if(event.target===this) this.classList.add('hidden')">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+
+        <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+            <h3 class="text-xl font-bold text-gray-800">
+                <i class="bi bi-plus-circle-fill text-indigo-600"></i> Nouvelle analyse périodique
+            </h3>
+            <button onclick="document.getElementById('modal-nouvelle-analyse').classList.add('hidden')"
+                    class="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
+        </div>
+
+        <form action="/admin/analyses-appreciations" method="POST" class="px-6 py-5 space-y-5">
+
+            <!-- Période & Date -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">
+                        <i class="bi bi-calendar-range text-indigo-500"></i> Période
+                    </label>
+                    <input type="text" name="periode" placeholder="ex : T1-2026, S1-2025, Annuel 2026..."
+                           class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">
+                        <i class="bi bi-calendar-check text-indigo-500"></i> Date de l'analyse <span class="text-red-500">*</span>
+                    </label>
+                    <input type="date" name="date_analyse" required
+                           class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm">
+                </div>
+            </div>
+
+            <!-- Stagiaires -->
+            <fieldset class="border border-blue-200 rounded-xl p-4">
+                <legend class="text-sm font-bold text-blue-700 px-2">
+                    <i class="bi bi-people-fill"></i> Stagiaires
+                </legend>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb interrogés</label>
+                        <input type="number" name="nb_stagiaires_interroges" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb réponses</label>
+                        <input type="number" name="nb_reponses_stagiaires" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Note moyenne /5</label>
+                        <input type="number" name="note_moyenne_stagiaires" min="0" max="5" step="0.01"
+                               placeholder="ex : 4.25"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm">
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- Formateurs -->
+            <fieldset class="border border-purple-200 rounded-xl p-4">
+                <legend class="text-sm font-bold text-purple-700 px-2">
+                    <i class="bi bi-person-badge-fill"></i> Formateurs
+                </legend>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb interrogés</label>
+                        <input type="number" name="nb_formateurs_interroges" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb réponses</label>
+                        <input type="number" name="nb_reponses_formateurs" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Note moyenne /5</label>
+                        <input type="number" name="note_moyenne_formateurs" min="0" max="5" step="0.01"
+                               placeholder="ex : 4.50"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 text-sm">
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- Réclamations -->
+            <fieldset class="border border-orange-200 rounded-xl p-4">
+                <legend class="text-sm font-bold text-orange-700 px-2">
+                    <i class="bi bi-ticket-perforated-fill"></i> Réclamations
+                </legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb de réclamations reçues</label>
+                        <input type="number" name="nb_reclamations" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Nb de réclamations résolues</label>
+                        <input type="number" name="nb_reclamations_resolues" min="0"
+                               class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm">
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- Analyse qualitative -->
+            <fieldset class="border border-green-200 rounded-xl p-4">
+                <legend class="text-sm font-bold text-green-700 px-2">
+                    <i class="bi bi-pencil-square"></i> Analyse qualitative
+                </legend>
+                <div class="space-y-4 mt-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">
+                            <i class="bi bi-hand-thumbs-up text-green-500"></i> Points forts identifiés
+                        </label>
+                        <textarea name="points_forts" rows="3"
+                                  placeholder="Listez les points positifs relevés..."
+                                  class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 text-sm resize-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">
+                            <i class="bi bi-arrow-up-circle text-yellow-500"></i> Axes d'amélioration
+                        </label>
+                        <textarea name="axes_amelioration" rows="3"
+                                  placeholder="Points à améliorer, retours récurrents..."
+                                  class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 text-sm resize-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">
+                            <i class="bi bi-lightning-charge text-indigo-500"></i> Actions engagées
+                        </label>
+                        <textarea name="actions_engagees" rows="3"
+                                  placeholder="Actions mises en place ou prévues en réponse aux constats..."
+                                  class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 text-sm resize-none"></textarea>
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- Boutons -->
+            <div class="flex justify-end gap-3 pt-2 border-t">
+                <button type="button"
+                        onclick="document.getElementById('modal-nouvelle-analyse').classList.add('hidden')"
+                        class="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-semibold">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold flex items-center gap-2 shadow">
+                    <i class="bi bi-save2-fill"></i> Enregistrer l'analyse
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleDetail(id) {
+    const row = document.getElementById(id);
+    if (row) {
+        row.classList.toggle('hidden');
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,172 +1,323 @@
 <%- include('../partials/header', { user }) %>
 
-<div class="container mx-auto px-4 py-8">
-    <div class="mb-8">
-        <a href="/formateur/stagiaires" class="text-capdeveo-blue hover:underline mb-4 inline-block">
+<div class="container mx-auto px-4 py-8 max-w-5xl">
+
+    <!-- En-tête -->
+    <div class="mb-4">
+        <a href="/formateur/stagiaires" class="inline-flex items-center gap-1 text-capdeveo-blue hover:underline text-sm mb-3">
             <i class="bi bi-arrow-left"></i> Retour à mes stagiaires
         </a>
-        <h1 class="text-3xl font-bold text-gray-800"><i class="bi bi-clipboard-check"></i> Évaluation des acquis</h1>
-        <p class="text-gray-600 mt-2">
-            Stagiaire: <span class="font-medium"><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></span> -
-            Formation: <span class="font-medium"><%= inscription.formation.nom %></span>
-        </p>
-    </div>
-
-    <% if (success) { %>
-        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6" role="alert">
-            <span class="block sm:inline"><%= success %></span>
-        </div>
-    <% } %>
-
-    <!-- Note globale + commentaire global -->
-    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
-        <h3 class="text-lg font-bold text-gray-800 mb-4">Evaluation globale</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Note globale /20</label>
-                <input type="number" id="noteGlobale" min="0" max="20" step="0.5"
-                       value="<%= evaluation ? evaluation.note_globale || '' : '' %>"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
+                <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <i class="bi bi-clipboard-check-fill text-capdeveo-blue"></i>
+                    Évaluation des acquis
+                </h1>
+                <p class="text-gray-500 mt-1 text-sm">
+                    <i class="bi bi-book"></i>
+                    <span class="font-medium text-gray-700"><%= inscription.formation.nom %></span>
+                </p>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Statut global</label>
-                <select id="statutGlobal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue">
-                    <option value="en_cours" <%= evaluation && evaluation.statut === 'en_cours' ? 'selected' : '' %>>En cours</option>
-                    <option value="acquis" <%= evaluation && evaluation.statut === 'acquis' ? 'selected' : '' %>>Acquis</option>
-                    <option value="partiel" <%= evaluation && evaluation.statut === 'partiel' ? 'selected' : '' %>>Partiel</option>
-                    <option value="non_acquis" <%= evaluation && evaluation.statut === 'non_acquis' ? 'selected' : '' %>>Non acquis</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Commentaire global</label>
-                <input type="text" id="commentaireGlobal" value="<%= evaluation ? evaluation.commentaire || '' : '' %>"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue"
-                       placeholder="Commentaire general...">
-            </div>
-        </div>
-        <div class="mt-4 flex gap-3">
-            <button onclick="saveGlobalEval()" class="bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-4 py-2 rounded-lg text-sm">
-                <i class="bi bi-save"></i> Sauvegarder l'evaluation globale
-            </button>
             <a href="/formateur/evaluations/synthese/<%= inscription.id %>"
-               class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm inline-flex items-center gap-1">
-                <i class="bi bi-graph-up"></i> Voir la synthese
+               class="inline-flex items-center gap-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                <i class="bi bi-bar-chart-fill"></i> Voir la synthèse
             </a>
         </div>
     </div>
 
-    <!-- Formulaire d'évaluation -->
-    <% if (objectifs && objectifs.length > 0) { %>
-        <div class="space-y-6">
-            <% objectifs.forEach((objectif, index) => {
-                const evaluation = evaluations[objectif.id] || {};
+    <!-- Navigation stagiaires de la formation -->
+    <% if (autresInscriptions && autresInscriptions.length > 0) { %>
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm mb-6 overflow-hidden">
+        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                <i class="bi bi-people-fill mr-1"></i>Stagiaires — <%= autresInscriptions.length %> au total
+            </span>
+        </div>
+        <div class="divide-y divide-gray-100">
+            <% autresInscriptions.forEach(function(insc) {
+                const isCurrent = insc.id === inscription.id;
+                let statutIcon = '', statutClass = '';
+                if (insc.eval_statut === 'acquis') {
+                    statutIcon = 'bi-check-circle-fill'; statutClass = 'text-green-500';
+                } else if (insc.eval_statut === 'en_cours' || insc.eval_statut === 'partiel') {
+                    statutIcon = 'bi-hourglass-split'; statutClass = 'text-yellow-500';
+                } else if (insc.eval_statut === 'non_acquis') {
+                    statutIcon = 'bi-x-circle-fill'; statutClass = 'text-red-500';
+                } else {
+                    statutIcon = 'bi-circle'; statutClass = 'text-gray-300';
+                }
             %>
-                <div class="bg-white rounded-lg shadow-lg p-6">
-                    <div class="mb-4">
-                        <h3 class="text-xl font-bold text-gray-800">
-                            <span class="text-capdeveo-blue">Objectif <%= index + 1 %>:</span> <%= objectif.titre %>
-                        </h3>
-                        <% if (objectif.description) { %>
-                            <p class="text-gray-600 mt-2"><%= objectif.description %></p>
+            <div class="flex items-center justify-between px-4 py-3 <%= isCurrent ? 'bg-blue-50' : 'hover:bg-gray-50' %> transition">
+                <div class="flex items-center gap-3">
+                    <% if (isCurrent) { %>
+                        <span class="w-2 h-2 rounded-full bg-capdeveo-blue flex-shrink-0"></span>
+                    <% } else { %>
+                        <span class="w-2 h-2 rounded-full bg-transparent flex-shrink-0"></span>
+                    <% } %>
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
+                        <%= isCurrent ? 'bg-capdeveo-blue text-white' : 'bg-gray-100 text-gray-600' %>">
+                        <%= insc.stagiaire.prenom.charAt(0) %><%= insc.stagiaire.nom.charAt(0) %>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium <%= isCurrent ? 'text-capdeveo-blue' : 'text-gray-800' %>">
+                            <%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %>
+                            <% if (isCurrent) { %><span class="text-xs font-normal text-capdeveo-blue ml-1">(en cours)</span><% } %>
+                        </p>
+                        <p class="text-xs text-gray-400"><%= insc.stagiaire.email %></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <i class="bi <%= statutIcon %> <%= statutClass %>"></i>
+                    <% if (!isCurrent) { %>
+                        <a href="/formateur/evaluations/<%= insc.id %>"
+                           class="inline-flex items-center gap-1.5 text-xs font-medium text-capdeveo-blue hover:text-capdeveo-blue-dark border border-capdeveo-blue hover:border-capdeveo-blue-dark px-2.5 py-1 rounded-lg transition">
+                            <i class="bi bi-clipboard-check"></i> Évaluer
+                        </a>
+                    <% } %>
+                </div>
+            </div>
+            <% }); %>
+        </div>
+    </div>
+    <% } %>
+
+    <% if (success) { %>
+        <div class="flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg mb-6">
+            <i class="bi bi-check-circle-fill"></i>
+            <span><%= success %></span>
+        </div>
+    <% } %>
+
+    <!-- Notification inline (JS) -->
+    <div id="globalNotif" class="hidden flex items-center gap-2 px-4 py-3 rounded-lg mb-6 text-sm font-medium"></div>
+
+    <!-- Évaluation globale -->
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 mb-8">
+        <h2 class="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center w-6 h-6 bg-capdeveo-blue text-white rounded-full text-xs font-bold">G</span>
+            Évaluation globale
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Note globale /20</label>
+                <input type="number" id="noteGlobale" min="0" max="20" step="0.5"
+                       value="<%= evaluation ? evaluation.note_globale || '' : '' %>"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-capdeveo-blue focus:border-capdeveo-blue outline-none transition"
+                       placeholder="Ex: 15">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Statut global</label>
+                <select id="statutGlobal" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-capdeveo-blue focus:border-capdeveo-blue outline-none transition bg-white">
+                    <option value="acquis" <%= evaluation && evaluation.statut === 'acquis' ? 'selected' : '' %>>Acquis</option>
+                    <option value="en_cours" <%= evaluation && (evaluation.statut === 'en_cours' || evaluation.statut === 'partiel') ? 'selected' : '' %>>En cours d'acquisition</option>
+                    <option value="non_acquis" <%= evaluation && evaluation.statut === 'non_acquis' ? 'selected' : '' %>>Non acquis</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Commentaire général</label>
+                <input type="text" id="commentaireGlobal"
+                       value="<%= evaluation ? evaluation.commentaire || '' : '' %>"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-capdeveo-blue focus:border-capdeveo-blue outline-none transition"
+                       placeholder="Commentaire général...">
+            </div>
+        </div>
+        <div class="mt-4">
+            <button onclick="saveGlobalEval()"
+                    class="inline-flex items-center gap-2 bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                <i class="bi bi-floppy-fill"></i>
+                <span id="globalBtnText">Sauvegarder l'évaluation globale</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Objectifs pédagogiques -->
+    <% if (objectifs && objectifs.length > 0) { %>
+        <h2 class="text-base font-semibold text-gray-700 mb-4 flex items-center gap-2">
+            <i class="bi bi-list-check text-capdeveo-blue"></i>
+            Objectifs pédagogiques
+            <span class="text-xs font-normal text-gray-400 ml-1">(<%= objectifs.length %> objectif<%= objectifs.length > 1 ? 's' : '' %>)</span>
+        </h2>
+
+        <div class="space-y-4">
+            <% objectifs.forEach((objectif, index) => {
+                const evalObj = evaluations[objectif.id] || {};
+            %>
+                <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden" id="card-<%= objectif.id %>">
+
+                    <!-- En-tête de la carte -->
+                    <div class="px-6 py-4 border-b border-gray-100 flex items-start gap-3">
+                        <span class="flex-shrink-0 w-7 h-7 rounded-full bg-capdeveo-blue text-white text-xs font-bold flex items-center justify-center mt-0.5">
+                            <%= index + 1 %>
+                        </span>
+                        <div>
+                            <h3 class="font-semibold text-gray-800"><%= objectif.titre %></h3>
+                            <% if (objectif.description) { %>
+                                <p class="text-sm text-gray-500 mt-0.5"><%= objectif.description %></p>
+                            <% } %>
+                        </div>
+                        <% if (evalObj.id) { %>
+                            <span class="ml-auto flex-shrink-0 inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">
+                                <i class="bi bi-check-circle-fill"></i> Évalué
+                            </span>
                         <% } %>
                     </div>
 
-                    <form class="evaluation-form" data-inscription-id="<%= inscription.id %>" data-objectif-id="<%= objectif.id %>">
+                    <!-- Corps de la carte -->
+                    <form class="evaluation-form px-6 py-5" data-inscription-id="<%= inscription.id %>" data-objectif-id="<%= objectif.id %>">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
                             <!-- Statut d'acquisition -->
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    Statut d'acquisition *
+                                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
+                                    Statut d'acquisition <span class="text-red-400">*</span>
                                 </label>
-                                <div class="space-y-2">
-                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'acquis' ? 'border-green-500 bg-green-50' : 'border-gray-200' %>">
+                                <div class="flex flex-col gap-2">
+
+                                    <!-- Acquis -->
+                                    <label class="statut-option flex items-center gap-3 p-3 border-2 rounded-lg cursor-pointer transition-all
+                                        <%= evalObj.statut === 'acquis' ? 'border-green-400 bg-green-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50' %>"
+                                        data-color="green">
                                         <input type="radio" name="statut_<%= objectif.id %>" value="acquis"
-                                               class="mr-3" <%= evaluation.statut === 'acquis' ? 'checked' : '' %> required>
+                                               class="hidden" <%= evalObj.statut === 'acquis' ? 'checked' : '' %> required>
+                                        <span class="w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center
+                                            <%= evalObj.statut === 'acquis' ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-400' %>">
+                                            <i class="bi bi-check-lg text-sm"></i>
+                                        </span>
                                         <div>
-                                            <div class="font-medium text-green-700">✅ Acquis</div>
-                                            <div class="text-xs text-gray-600">Objectif maîtrisé</div>
+                                            <div class="text-sm font-semibold <%= evalObj.statut === 'acquis' ? 'text-green-700' : 'text-gray-700' %>">Acquis</div>
+                                            <div class="text-xs text-gray-400">Objectif pleinement maîtrisé</div>
                                         </div>
                                     </label>
 
-                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'en_cours' ? 'border-yellow-500 bg-yellow-50' : 'border-gray-200' %>">
+                                    <!-- En cours d'acquisition -->
+                                    <label class="statut-option flex items-center gap-3 p-3 border-2 rounded-lg cursor-pointer transition-all
+                                        <%= evalObj.statut === 'en_cours' ? 'border-yellow-400 bg-yellow-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50' %>"
+                                        data-color="yellow">
                                         <input type="radio" name="statut_<%= objectif.id %>" value="en_cours"
-                                               class="mr-3" <%= evaluation.statut === 'en_cours' ? 'checked' : '' %> required>
+                                               class="hidden" <%= evalObj.statut === 'en_cours' ? 'checked' : '' %> required>
+                                        <span class="w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center
+                                            <%= evalObj.statut === 'en_cours' ? 'bg-yellow-400 text-white' : 'bg-gray-100 text-gray-400' %>">
+                                            <i class="bi bi-hourglass-split text-sm"></i>
+                                        </span>
                                         <div>
-                                            <div class="font-medium text-yellow-700">🔄 En cours d'acquisition</div>
-                                            <div class="text-xs text-gray-600">Objectif partiellement maîtrisé</div>
+                                            <div class="text-sm font-semibold <%= evalObj.statut === 'en_cours' ? 'text-yellow-700' : 'text-gray-700' %>">En cours d'acquisition</div>
+                                            <div class="text-xs text-gray-400">Objectif partiellement maîtrisé</div>
                                         </div>
                                     </label>
 
-                                    <label class="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 <%= evaluation.statut === 'non_acquis' ? 'border-red-500 bg-red-50' : 'border-gray-200' %>">
+                                    <!-- Non acquis -->
+                                    <label class="statut-option flex items-center gap-3 p-3 border-2 rounded-lg cursor-pointer transition-all
+                                        <%= evalObj.statut === 'non_acquis' ? 'border-red-400 bg-red-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50' %>"
+                                        data-color="red">
                                         <input type="radio" name="statut_<%= objectif.id %>" value="non_acquis"
-                                               class="mr-3" <%= evaluation.statut === 'non_acquis' ? 'checked' : '' %> required>
+                                               class="hidden" <%= evalObj.statut === 'non_acquis' ? 'checked' : '' %> required>
+                                        <span class="w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center
+                                            <%= evalObj.statut === 'non_acquis' ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-400' %>">
+                                            <i class="bi bi-x-lg text-sm"></i>
+                                        </span>
                                         <div>
-                                            <div class="font-medium text-red-700">❌ Non acquis</div>
-                                            <div class="text-xs text-gray-600">Objectif non maîtrisé</div>
+                                            <div class="text-sm font-semibold <%= evalObj.statut === 'non_acquis' ? 'text-red-700' : 'text-gray-700' %>">Non acquis</div>
+                                            <div class="text-xs text-gray-400">Objectif non maîtrisé</div>
                                         </div>
                                     </label>
+
                                 </div>
                             </div>
 
-                            <!-- Commentaire par objectif -->
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                                        Commentaire (optionnel)
-                                    </label>
-                                    <textarea name="commentaire_<%= objectif.id %>"
-                                              rows="3"
-                                              placeholder="Ajoutez un commentaire sur l'évaluation de cet objectif..."
-                                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-capdeveo-blue focus:border-transparent"><%= evaluation.commentaire || '' %></textarea>
-                                </div>
+                            <!-- Commentaire -->
+                            <div class="flex flex-col">
+                                <label class="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
+                                    Commentaire <span class="text-gray-300">(optionnel)</span>
+                                </label>
+                                <textarea name="commentaire_<%= objectif.id %>"
+                                          rows="5"
+                                          placeholder="Observations sur cet objectif..."
+                                          class="flex-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-capdeveo-blue focus:border-capdeveo-blue outline-none transition resize-none"><%= evalObj.commentaire || '' %></textarea>
                             </div>
                         </div>
 
-                        <!-- Boutons -->
-                        <div class="mt-4 flex gap-3">
+                        <!-- Bouton sauvegarder -->
+                        <div class="mt-4 flex items-center gap-3">
                             <button type="submit"
-                                    class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2">
-                                <i class="bi bi-save"></i>
+                                    class="inline-flex items-center gap-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors">
+                                <i class="bi bi-floppy-fill"></i>
                                 <span class="btn-text">Enregistrer</span>
                             </button>
-                            <% if (evaluation.id) { %>
-                                <span class="text-sm text-green-600 flex items-center">
-                                    <i class="bi bi-check-circle mr-1"></i> Deja evalue
-                                </span>
-                            <% } %>
+                            <span class="save-feedback text-sm hidden"></span>
                         </div>
                     </form>
                 </div>
             <% }); %>
         </div>
     <% } else { %>
-        <div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-6 py-4 rounded-lg">
-            <p class="font-medium">
-                <i class="bi bi-exclamation-triangle"></i>
-                Aucun objectif pédagogique défini pour cette formation.
-            </p>
-            <p class="text-sm mt-2">
-                Veuillez d'abord créer les objectifs pédagogiques dans la section
-                <a href="/formateur/objectifs/<%= inscription.formation.id %>" class="underline font-medium">Gestion des objectifs</a>.
-            </p>
+        <div class="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 px-5 py-4 rounded-xl">
+            <i class="bi bi-exclamation-triangle-fill mt-0.5"></i>
+            <div>
+                <p class="font-medium">Aucun objectif pédagogique défini pour cette formation.</p>
+                <p class="text-sm mt-1 text-amber-700">
+                    Veuillez d'abord créer les objectifs dans la section
+                    <a href="/formateur/objectifs/<%= inscription.formation.id %>" class="underline font-medium">Gestion des objectifs</a>.
+                </p>
+            </div>
         </div>
     <% } %>
 </div>
 
 <script>
-// Gestion de la sauvegarde des évaluations en AJAX
+// Interaction visuelle des boutons radio personnalisés
 document.querySelectorAll('.evaluation-form').forEach(form => {
+    const objectifId = form.dataset.objectifId;
+    const labels = form.querySelectorAll('.statut-option');
+
+    const colorMap = {
+        green: { border: 'border-green-400', bg: 'bg-green-50', icon: 'bg-green-500 text-white', text: 'text-green-700' },
+        yellow: { border: 'border-yellow-400', bg: 'bg-yellow-50', icon: 'bg-yellow-400 text-white', text: 'text-yellow-700' },
+        red: { border: 'border-red-400', bg: 'bg-red-50', icon: 'bg-red-500 text-white', text: 'text-red-700' },
+    };
+    const defaultClasses = { border: 'border-gray-200', bg: '', icon: 'bg-gray-100 text-gray-400', text: 'text-gray-700' };
+
+    function applyStyle(label, active) {
+        const color = label.dataset.color;
+        const c = active ? colorMap[color] : defaultClasses;
+        const notC = active ? defaultClasses : colorMap[color];
+
+        label.classList.remove('border-gray-200', 'border-green-400', 'border-yellow-400', 'border-red-400');
+        label.classList.remove('bg-green-50', 'bg-yellow-50', 'bg-red-50');
+        label.classList.add(c.border);
+        if (active) label.classList.add(c.bg);
+
+        const iconEl = label.querySelector('span:first-of-type');
+        iconEl.classList.remove('bg-green-500', 'bg-yellow-400', 'bg-red-500', 'bg-gray-100', 'text-white', 'text-gray-400');
+        c.icon.split(' ').forEach(cl => iconEl.classList.add(cl));
+
+        const textEl = label.querySelector('div > div:first-child');
+        textEl.classList.remove('text-green-700', 'text-yellow-700', 'text-red-700', 'text-gray-700');
+        textEl.classList.add(c.text);
+    }
+
+    labels.forEach(label => {
+        const radio = label.querySelector('input[type="radio"]');
+
+        // Appliquer état initial
+        if (radio.checked) applyStyle(label, true);
+
+        label.addEventListener('click', () => {
+            labels.forEach(l => applyStyle(l, false));
+            radio.checked = true;
+            applyStyle(label, true);
+        });
+    });
+
+    // Soumission AJAX
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const inscriptionId = form.dataset.inscriptionId;
-        const objectifId = form.dataset.objectifId;
-
         const statut = form.querySelector(`input[name="statut_${objectifId}"]:checked`)?.value;
         const commentaire = form.querySelector(`textarea[name="commentaire_${objectifId}"]`).value;
 
         if (!statut) {
-            alert('Veuillez sélectionner un statut d\'acquisition');
+            showFeedback(form, 'error', 'Veuillez sélectionner un statut.');
             return;
         }
 
@@ -180,44 +331,59 @@ document.querySelectorAll('.evaluation-form').forEach(form => {
         try {
             const response = await fetch('/formateur/evaluations', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    inscription_id: inscriptionId,
-                    objectif_id: objectifId,
-                    statut,
-                    commentaire
-                })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inscription_id: inscriptionId, objectif_id: objectifId, statut, commentaire })
             });
 
             const data = await response.json();
 
             if (data.success) {
-                btnText.textContent = 'Enregistré !';
-                btn.classList.remove('bg-green-600', 'hover:bg-green-700');
-                btn.classList.add('bg-green-500');
-
-                setTimeout(() => {
-                    btnText.textContent = originalText;
-                    btn.classList.remove('bg-green-500');
-                    btn.classList.add('bg-green-600', 'hover:bg-green-700');
-                    btn.disabled = false;
-                }, 2000);
+                showFeedback(form, 'success', 'Enregistré avec succès');
+                // Mettre à jour le badge "Évalué" dans l'en-tête de la carte
+                const card = document.getElementById('card-' + objectifId);
+                if (card) {
+                    const header = card.querySelector('.border-b');
+                    if (!header.querySelector('.bi-check-circle-fill')) {
+                        const badge = document.createElement('span');
+                        badge.className = 'ml-auto flex-shrink-0 inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 border border-green-200 rounded-full px-2 py-0.5';
+                        badge.innerHTML = '<i class="bi bi-check-circle-fill"></i> Évalué';
+                        header.appendChild(badge);
+                    }
+                }
             } else {
                 throw new Error(data.error || 'Erreur lors de l\'enregistrement');
             }
         } catch (error) {
-            alert('Erreur: ' + error.message);
+            showFeedback(form, 'error', error.message);
+        } finally {
             btnText.textContent = originalText;
             btn.disabled = false;
         }
     });
 });
 
-// Save global evaluation
+function showFeedback(form, type, message) {
+    const el = form.querySelector('.save-feedback');
+    el.classList.remove('hidden', 'text-green-600', 'text-red-600');
+    el.classList.add(type === 'success' ? 'text-green-600' : 'text-red-600');
+    el.innerHTML = type === 'success'
+        ? '<i class="bi bi-check-circle-fill mr-1"></i>' + message
+        : '<i class="bi bi-exclamation-circle-fill mr-1"></i>' + message;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+// Sauvegarde évaluation globale
 async function saveGlobalEval() {
-    var data = {
+    const btn = document.querySelector('[onclick="saveGlobalEval()"]');
+    const btnText = document.getElementById('globalBtnText');
+    const notif = document.getElementById('globalNotif');
+    const originalText = btnText.textContent;
+
+    btn.disabled = true;
+    btnText.textContent = 'Enregistrement...';
+
+    const data = {
         inscription_id: '<%= inscription.id %>',
         note_globale: document.getElementById('noteGlobale').value || null,
         statut: document.getElementById('statutGlobal').value,
@@ -225,19 +391,28 @@ async function saveGlobalEval() {
     };
 
     try {
-        var response = await fetch('/formateur/evaluations', {
+        const response = await fetch('/formateur/evaluations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
-        var result = await response.json();
+        const result = await response.json();
+
+        notif.classList.remove('hidden', 'bg-green-50', 'border-green-200', 'text-green-700', 'bg-red-50', 'border-red-200', 'text-red-700', 'border');
+
         if (result.success) {
-            alert('Evaluation globale sauvegardee !');
+            notif.className = 'flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg mb-6 text-sm font-medium';
+            notif.innerHTML = '<i class="bi bi-check-circle-fill"></i> Évaluation globale sauvegardée.';
         } else {
-            alert('Erreur: ' + (result.error || 'Echec'));
+            throw new Error(result.error || 'Échec de la sauvegarde');
         }
     } catch (e) {
-        alert('Erreur de connexion');
+        notif.className = 'flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6 text-sm font-medium';
+        notif.innerHTML = '<i class="bi bi-exclamation-circle-fill"></i> Erreur : ' + e.message;
+    } finally {
+        setTimeout(() => notif.classList.add('hidden'), 4000);
+        btnText.textContent = originalText;
+        btn.disabled = false;
     }
 }
 </script>

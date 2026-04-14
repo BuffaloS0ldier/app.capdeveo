@@ -104,6 +104,11 @@ function getActionFromRequest(req) {
     const method = req.method;
 
     // Détection des actions courantes
+    if (path.includes('/auto-positionnement') && path.includes('/valider')) return 'Validation définitive test de positionnement';
+    if (path.includes('/auto-positionnement') && method === 'POST') return 'Enregistrement test de positionnement';
+    if (path.includes('/positionnement') && path.includes('/complete') && method === 'POST') return 'Positionnement formateur marqué complet';
+    if (path.includes('/positionnement') && method === 'POST') return 'Enregistrement positionnement formateur';
+
     if (path.includes('/evaluations') && method === 'POST') return 'Création évaluation';
     if (path.includes('/evaluations') && method === 'PUT') return 'Modification évaluation';
     if (path.includes('/evaluations') && method === 'DELETE') return 'Suppression évaluation';

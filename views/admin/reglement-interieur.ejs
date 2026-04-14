@@ -1,0 +1,69 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <div class="mb-6 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-2">
+                <i class="bi bi-file-text text-blue-600"></i> Règlement intérieur
+            </h1>
+            <p class="text-gray-500 mt-1">NC#5 Qualiopi — Document remis à chaque stagiaire</p>
+        </div>
+        <% if (reglement) { %>
+        <span class="bg-blue-100 text-blue-700 text-sm font-semibold px-3 py-1 rounded-full">
+            Version : <%= reglement.version || 'N/A' %>
+        </span>
+        <% } %>
+    </div>
+
+    <% if (success) { %>
+    <div class="bg-green-50 border border-green-200 text-green-800 rounded-lg px-4 py-3 mb-4 flex items-center gap-2">
+        <i class="bi bi-check-circle-fill"></i> <%= success %>
+    </div>
+    <% } %>
+    <% if (error) { %>
+    <div class="bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 mb-4 flex items-center gap-2">
+        <i class="bi bi-exclamation-triangle-fill"></i> <%= error %>
+    </div>
+    <% } %>
+
+    <% if (reglement) { %>
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start gap-3">
+        <i class="bi bi-info-circle text-blue-500 text-lg mt-0.5"></i>
+        <div>
+            <p class="text-sm text-blue-800 font-medium">Document actuel — version <%= reglement.version %></p>
+            <p class="text-xs text-blue-600 mt-0.5">Dernière mise à jour : <%= new Date(reglement.updated_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) %></p>
+        </div>
+    </div>
+    <% } %>
+
+    <div class="bg-white rounded-xl shadow p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">
+            <%= reglement ? 'Modifier le règlement intérieur' : 'Créer le règlement intérieur' %>
+        </h2>
+        <form method="POST" action="/admin/reglement-interieur">
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Version</label>
+                <input type="text" name="version" value="<%= reglement ? reglement.version : 'v1.0' %>"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    placeholder="Ex: v1.0, v2.1..." required>
+            </div>
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Contenu du règlement intérieur</label>
+                <textarea name="contenu" rows="30"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 font-mono text-sm"
+                    placeholder="Rédigez ici le contenu complet du règlement intérieur..." required><%= reglement ? reglement.contenu : '' %></textarea>
+                <p class="text-xs text-gray-400 mt-1">Ce contenu sera visible par les stagiaires depuis leur espace personnel.</p>
+            </div>
+            <div class="flex justify-end gap-3">
+                <a href="/admin/dashboard" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition">
+                    Annuler
+                </a>
+                <button type="submit" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition flex items-center gap-2">
+                    <i class="bi bi-save"></i> Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

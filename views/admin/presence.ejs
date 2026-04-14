@@ -15,7 +15,7 @@
         return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
     }
 
-    const tauxPresence = stats.totalStagiaires > 0 ? Math.round((stats.totalSignatures / stats.totalStagiaires) * 100) : 0;
+    const tauxPresence = stats.totalNombreJoursGlobal > 0 ? Math.round((stats.totalJoursStagiairesGlobal / stats.totalNombreJoursGlobal) * 100) : 0;
 %>
 
 <style>
@@ -218,7 +218,7 @@
                 </div>
                 <span class="text-xs text-gray-400 font-medium">Taux présence</span>
             </div>
-            <p class="text-2xl font-bold text-gray-900"><%= tauxPresence %><span class="text-sm font-medium text-gray-400">%</span></p>
+            <p class="text-2xl font-bold text-gray-900"><%= tauxPresence %><span class="text-sm font-medium text-gray-400">% (<%= stats.totalJoursStagiairesGlobal %>/<%= stats.totalNombreJoursGlobal %> j.)</span></p>
             <div class="stat-bar mt-2">
                 <div class="stat-bar-fill" style="width: <%= tauxPresence %>%; background: <%= tauxPresence >= 80 ? '#16a34a' : tauxPresence >= 50 ? '#d97706' : '#dc2626' %>"></div>
             </div>
@@ -233,6 +233,11 @@
                 const fmtId = group.formateur.id;
                 const fmtSigs = (signaturesMap[refId] && signaturesMap[refId][fmtId]) || {};
                 const fmtJournee = fmtSigs.journee;
+
+                // Compter les jours signés par le formateur depuis l'historique
+                const inscHistory = (typeof historyMap !== 'undefined' && historyMap[refId]) ? historyMap[refId] : {};
+                const fmtHistDates = Object.keys(inscHistory).filter(function(d) { return inscHistory[d].formateur; });
+                const nombreJours = group.inscriptions[0].nombre_jours || 0;
 
                 let gSigned = 0;
                 const gTotal = group.inscriptions.length;
@@ -249,7 +254,12 @@
                             <h3 class="font-bold text-gray-900 text-sm"><%= group.formation.nom %></h3>
                             <p class="text-xs text-gray-400 mt-0.5">Formateur : <%= group.formateur.prenom %> <%= group.formateur.nom %> &middot; <%= gTotal %> stagiaire<%= gTotal > 1 ? 's' : '' %></p>
                         </div>
-                        <% if (gSigned === gTotal && fmtJournee) { %>
+                        <% const allFmtHistOk = fmtHistDates.length >= nombreJours && nombreJours > 0;
+                           const allStagHistOk = group.inscriptions.every(function(insc2) {
+                               const ih = (typeof historyMap !== 'undefined' && historyMap[insc2.id]) ? historyMap[insc2.id] : {};
+                               return Object.values(ih).filter(function(d) { return d.stagiaire; }).length >= (insc2.nombre_jours || 0) && (insc2.nombre_jours || 0) > 0;
+                           }); %>
+                        <% if ((gSigned === gTotal && fmtJournee) || (allFmtHistOk && allStagHistOk)) { %>
                             <span class="inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2.5 py-1 rounded-full">
                                 <i class="bi bi-check-circle-fill"></i> Tout complet
                             </span>
@@ -261,14 +271,26 @@
                         <!-- Formateur signature status -->
                         <div class="mb-5">
                             <p class="section-label"><i class="bi bi-person-badge"></i> Signature formateur</p>
-                            <div class="flex items-center gap-2.5 bg-gray-50 rounded-lg border border-gray-100 px-4 py-3">
+                            <div class="flex items-center gap-2.5 bg-gray-50 rounded-lg border border-gray-100 px-4 py-3 flex-wrap">
                                 <% if (fmtJournee) { %>
                                     <span class="status-dot green"></span>
                                     <span class="text-xs font-semibold text-gray-700"><%= formatHeure(fmtJournee.heure_signature) %></span>
                                     <img src="<%= fmtJournee.signature_data %>" alt="" class="sig-thumb-sm hidden md:inline-block">
+                                <% } else if (fmtHistDates.length >= nombreJours && nombreJours > 0) { %>
+                                    <span class="status-dot green"></span>
+                                    <span class="text-xs font-semibold text-gray-700">Toutes les sessions signées</span>
+                                    <% const lastFmtSigAll = inscHistory[fmtHistDates[fmtHistDates.length - 1]]; %>
+                                    <% if (lastFmtSigAll && lastFmtSigAll.formateur) { %>
+                                        <img src="<%= lastFmtSigAll.formateur.signature_data %>" alt="" class="sig-thumb-sm hidden md:inline-block" title="Dernière signature">
+                                    <% } %>
                                 <% } else { %>
-                                    <span class="status-dot red"></span>
-                                    <span class="text-xs text-gray-400">Non signé</span>
+                                    <span class="status-dot gray"></span>
+                                    <span class="text-xs text-gray-400">Non signé ce jour</span>
+                                <% } %>
+                                <% if (fmtHistDates.length > 0) { %>
+                                    <span class="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">
+                                        <i class="bi bi-check-circle-fill"></i> <%= fmtHistDates.length %>/<%= nombreJours %> jours signés
+                                    </span>
                                 <% } %>
                             </div>
                         </div>
@@ -289,10 +311,23 @@
                                         <% group.inscriptions.forEach(function(insc) {
                                             const sSigs = (signaturesMap[insc.id] && signaturesMap[insc.id][insc.stagiaire.id]) || {};
                                             const sJournee = sSigs.journee;
+                                            const inscHistory = (typeof historyMap !== 'undefined' && historyMap[insc.id]) ? historyMap[insc.id] : {};
+                                            const histDates = Object.keys(inscHistory).sort();
+                                            const histRowId = 'hist-' + insc.id.replace(/-/g,'');
                                         %>
                                             <tr>
                                                 <td>
-                                                    <p class="font-medium text-gray-800 text-sm"><%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %></p>
+                                                    <div class="flex items-center gap-2">
+                                                        <p class="font-medium text-gray-800 text-sm"><%= insc.stagiaire.prenom %> <%= insc.stagiaire.nom %></p>
+                                                        <% if (insc.statut === 'terminee') { %>
+                                                            <span class="text-xs bg-green-100 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full font-semibold">Terminée</span>
+                                                        <% } %>
+                                                    </div>
+                                                    <% if (histDates.length > 0) { %>
+                                                        <button onclick="toggleHistory('<%= histRowId %>')" class="text-xs text-blue-500 hover:underline mt-1 flex items-center gap-1">
+                                                            <i class="bi bi-clock-history"></i> Voir les <%= histDates.length %> jour<%= histDates.length > 1 ? 's' : '' %> signé<%= histDates.length > 1 ? 's' : '' %>
+                                                        </button>
+                                                    <% } %>
                                                 </td>
                                                 <td>
                                                     <div class="flex items-center gap-2">
@@ -302,7 +337,7 @@
                                                             <img src="<%= sJournee.signature_data %>" alt="" class="sig-thumb-sm hidden lg:inline-block">
                                                         <% } else { %>
                                                             <span class="status-dot gray"></span>
-                                                            <span class="text-xs text-gray-400">Non signé</span>
+                                                            <span class="text-xs text-gray-400">Non signé ce jour</span>
                                                         <% } %>
                                                     </div>
                                                 </td>
@@ -312,12 +347,40 @@
                                                             <i class="bi bi-check-circle-fill"></i> Présent
                                                         </span>
                                                     <% } else { %>
-                                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                                                            <i class="bi bi-x-circle"></i> Absent
+                                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-full">
+                                                            <i class="bi bi-dash-circle"></i> —
                                                         </span>
                                                     <% } %>
                                                 </td>
                                             </tr>
+                                            <% if (histDates.length > 0) { %>
+                                            <tr id="<%= histRowId %>" class="hidden bg-gray-50">
+                                                <td colspan="3" class="px-4 py-3">
+                                                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Historique des signatures</p>
+                                                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                                                        <% histDates.forEach(function(d) {
+                                                            const daySigs = inscHistory[d];
+                                                            const dp = new Date(d + 'T12:00:00');
+                                                            const joursFr2 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+                                                            const moisFr2 = ['jan','fév','mar','avr','mai','jun','jul','aoû','sep','oct','nov','déc'];
+                                                            const label = joursFr2[dp.getDay()] + ' ' + dp.getDate() + ' ' + moisFr2[dp.getMonth()];
+                                                        %>
+                                                        <div class="bg-white border border-gray-200 rounded-lg p-2 text-center">
+                                                            <p class="text-xs font-semibold text-gray-700 mb-1"><%= label %></p>
+                                                            <% if (daySigs.stagiaire) { %>
+                                                                <img src="<%= daySigs.stagiaire.signature_data %>" alt="Sig. stagiaire" class="h-8 object-contain mx-auto mb-0.5">
+                                                                <p class="text-[10px] text-gray-400">Stagiaire</p>
+                                                            <% } %>
+                                                            <% if (daySigs.formateur) { %>
+                                                                <img src="<%= daySigs.formateur.signature_data %>" alt="Sig. formateur" class="h-8 object-contain mx-auto mb-0.5 mt-1">
+                                                                <p class="text-[10px] text-gray-400">Formateur</p>
+                                                            <% } %>
+                                                        </div>
+                                                        <% }); %>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <% } %>
                                         <% }); %>
                                     </tbody>
                                 </table>
@@ -349,4 +412,10 @@
     <% } %>
 </div>
 
+<script>
+function toggleHistory(id) {
+    const row = document.getElementById(id);
+    if (row) row.classList.toggle('hidden');
+}
+</script>
 <%- include('../partials/footer') %>

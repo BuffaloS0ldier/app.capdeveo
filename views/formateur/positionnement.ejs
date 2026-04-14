@@ -1,27 +1,27 @@
 <%- include('../partials/header', { user }) %>
 
-<div class="container mx-auto px-4 py-8">
+<div class="container mx-auto px-4 py-8 max-w-3xl">
 
     <div class="mb-6">
-        <a href="/formateur/stagiaires" class="text-capdeveo-blue hover:underline text-sm">
-            <i class="bi bi-arrow-left"></i> Retour aux stagiaires
+        <a href="/formateur/dashboard" class="text-capdeveo-blue hover:underline text-sm">
+            <i class="bi bi-arrow-left"></i> Retour au tableau de bord
         </a>
     </div>
 
     <div class="flex justify-between items-start mb-6">
         <div>
             <h1 class="text-2xl font-bold text-gray-800">
-                <i class="bi bi-clipboard2-pulse text-capdeveo-blue"></i> Questionnaire de positionnement
+                <i class="bi bi-clipboard2-pulse text-capdeveo-blue"></i> Positionnement initial
             </h1>
             <p class="text-gray-600 mt-1">
-                <strong><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></strong> -
+                <strong><%= inscription.stagiaire.prenom %> <%= inscription.stagiaire.nom %></strong>
+                <span class="text-gray-400 mx-1">·</span>
                 <%= inscription.formation.nom %>
             </p>
         </div>
-        <% if (questionnaire) { %>
-            <span class="px-3 py-1 rounded-full text-sm font-semibold
-                <% if (questionnaire.statut === 'complete') { %>bg-green-100 text-green-800<% } else { %>bg-orange-100 text-orange-800<% } %>">
-                <%= questionnaire.statut === 'complete' ? 'Complet' : 'En cours' %>
+        <% if (questionnaire && questionnaire.statut === 'complete') { %>
+            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">
+                <i class="bi bi-check-circle-fill"></i> Validé
             </span>
         <% } %>
     </div>
@@ -39,245 +39,258 @@
 
     <div id="alertContainer"></div>
 
-    <!-- Section 1: Prerequis -->
-    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">
-            <i class="bi bi-check2-square"></i> 1. Prerequis
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">Vérifiez les prerequis du stagiaire pour cette formation (oui/non)</p>
-
-        <div id="prerequisContainer">
-            <% if (prerequis && prerequis.length > 0) { %>
-                <% prerequis.forEach((p, index) => { %>
-                    <div class="prerequis-row flex items-start gap-4 mb-4 p-4 bg-gray-50 rounded-lg" data-index="<%= index %>">
-                        <div class="flex-1">
-                            <input type="text" class="prereq-question w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                                   placeholder="Question prerequis..." value="<%= p.question %>">
-                        </div>
-                        <div class="flex items-center gap-4">
-                            <label class="flex items-center gap-1 cursor-pointer">
-                                <input type="radio" name="prereq_<%= index %>" value="true" class="prereq-reponse" <%= p.reponse ? 'checked' : '' %>>
-                                <span class="text-sm text-green-700 font-medium">Oui</span>
-                            </label>
-                            <label class="flex items-center gap-1 cursor-pointer">
-                                <input type="radio" name="prereq_<%= index %>" value="false" class="prereq-reponse" <%= !p.reponse ? 'checked' : '' %>>
-                                <span class="text-sm text-red-700 font-medium">Non</span>
-                            </label>
-                        </div>
-                        <input type="text" class="prereq-commentaire w-48 px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                               placeholder="Commentaire..." value="<%= p.commentaire || '' %>">
-                        <button type="button" onclick="removePrereq(this)" class="text-red-500 hover:text-red-700">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                <% }); %>
-            <% } %>
-        </div>
-
-        <button type="button" onclick="addPrereq()" class="mt-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm transition">
-            <i class="bi bi-plus-lg"></i> Ajouter un prerequis
+    <!-- ===== Réponses du stagiaire ===== -->
+    <% if (autoPositionnement) { %>
+    <div class="bg-blue-50 border border-blue-200 rounded-lg mb-6">
+        <button type="button" onclick="toggleAutopos()" class="w-full flex items-center justify-between px-5 py-4 text-left">
+            <div class="flex items-center gap-2">
+                <i class="bi bi-person-fill text-blue-600"></i>
+                <span class="font-semibold text-blue-800">Auto-évaluation du stagiaire</span>
+                <% if (autoPositionnement.statut === 'complet') { %>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                        <i class="bi bi-check-circle-fill"></i> Validé par le stagiaire
+                    </span>
+                <% } else { %>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">
+                        <i class="bi bi-pencil"></i> Brouillon
+                    </span>
+                <% } %>
+            </div>
+            <i id="autoposChevron" class="bi bi-chevron-down text-blue-600 transition-transform"></i>
         </button>
-    </div>
 
-    <!-- Section 2: Auto-evaluation competences -->
-    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">
-            <i class="bi bi-bar-chart-steps"></i> 2. Auto-evaluation des competences
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">Evaluez le niveau initial du stagiaire sur chaque competence</p>
-
-        <div id="competencesContainer">
-            <% if (objectifs && objectifs.length > 0) { %>
-                <% objectifs.forEach((obj, index) => {
-                    const existing = competences.find(c => c.objectif_id === obj.id);
-                    const niveau = existing ? existing.niveau : '';
-                    const commentaire = existing ? existing.commentaire || '' : '';
-                %>
-                    <div class="competence-row mb-4 p-4 bg-gray-50 rounded-lg" data-objectif-id="<%= obj.id %>">
-                        <div class="flex justify-between items-start mb-3">
-                            <div>
-                                <h4 class="font-medium text-gray-800"><%= obj.titre %></h4>
-                                <% if (obj.description) { %>
-                                    <p class="text-xs text-gray-500 mt-1"><%= obj.description %></p>
-                                <% } %>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 mb-2">
-                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
-                                <%= niveau === 'debutant' ? 'bg-red-50 border-red-300 text-red-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
-                                <input type="radio" name="comp_<%= index %>" value="debutant" class="comp-niveau" <%= niveau === 'debutant' ? 'checked' : '' %>>
-                                <span class="text-sm font-medium">Debutant</span>
-                            </label>
-                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
-                                <%= niveau === 'intermediaire' ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
-                                <input type="radio" name="comp_<%= index %>" value="intermediaire" class="comp-niveau" <%= niveau === 'intermediaire' ? 'checked' : '' %>>
-                                <span class="text-sm font-medium">Intermediaire</span>
-                            </label>
-                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
-                                <%= niveau === 'avance' ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
-                                <input type="radio" name="comp_<%= index %>" value="avance" class="comp-niveau" <%= niveau === 'avance' ? 'checked' : '' %>>
-                                <span class="text-sm font-medium">Avance</span>
-                            </label>
-                            <label class="flex items-center gap-1 px-3 py-1.5 rounded-lg border cursor-pointer transition
-                                <%= niveau === 'expert' ? 'bg-green-50 border-green-300 text-green-700' : 'bg-white border-gray-300 hover:border-gray-400' %>">
-                                <input type="radio" name="comp_<%= index %>" value="expert" class="comp-niveau" <%= niveau === 'expert' ? 'checked' : '' %>>
-                                <span class="text-sm font-medium">Expert</span>
-                            </label>
-                        </div>
-                        <input type="text" class="comp-commentaire w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-2"
-                               placeholder="Commentaire (optionnel)..." value="<%= commentaire %>">
+        <div id="autoposContent" class="px-5 pb-5">
+            <% if (autoPrerequisReponses && autoPrerequisReponses.length > 0) { %>
+            <div class="mb-4">
+                <h4 class="text-sm font-semibold text-blue-700 mb-2">
+                    <i class="bi bi-check2-square"></i> Prérequis
+                </h4>
+                <div class="space-y-2">
+                    <% autoPrerequisReponses.forEach(function(pr) {
+                        var labelMap = { oui_parfaitement: 'Oui, parfaitement', oui_reviser: 'Oui, à réviser', non: 'Non' };
+                        var colorClass = pr.reponse === 'oui_parfaitement'
+                            ? 'bg-green-100 text-green-800'
+                            : pr.reponse === 'oui_reviser'
+                            ? 'bg-orange-100 text-orange-800'
+                            : 'bg-red-100 text-red-800';
+                    %>
+                    <div class="flex items-start gap-3 bg-white border border-blue-100 rounded-lg px-3 py-2">
+                        <span class="text-sm text-gray-700 flex-1"><%= pr.question %></span>
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full <%= colorClass %>">
+                            <%= labelMap[pr.reponse] || pr.reponse %>
+                        </span>
+                        <% if (pr.commentaire) { %>
+                            <span class="text-xs text-gray-500 italic"><%= pr.commentaire %></span>
+                        <% } %>
                     </div>
-                <% }); %>
-            <% } else { %>
-                <p class="text-gray-500 text-sm italic">Aucun objectif pedagogique defini pour cette formation. <a href="/formateur/objectifs/<%= inscription.formation.id %>" class="text-capdeveo-blue hover:underline">Ajouter des objectifs</a></p>
+                    <% }); %>
+                </div>
+            </div>
+            <% } %>
+
+            <% if (autoCompetences && autoCompetences.length > 0) { %>
+            <div class="mb-4">
+                <h4 class="text-sm font-semibold text-blue-700 mb-2">
+                    <i class="bi bi-bar-chart-steps"></i> Niveaux déclarés
+                </h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <% autoCompetences.forEach(function(c) {
+                        var colorClass = c.niveau === 'debutant'
+                            ? 'bg-red-100 text-red-800'
+                            : c.niveau === 'intermediaire'
+                            ? 'bg-orange-100 text-orange-800'
+                            : c.niveau === 'avance'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-green-100 text-green-800';
+                    %>
+                    <div class="flex items-center gap-2 bg-white border border-blue-100 rounded-lg px-3 py-2">
+                        <span class="text-sm text-gray-700 flex-1 truncate" title="<%= c.competence_titre || c.objectif_titre %>">
+                            <%= c.competence_titre || c.objectif_titre %>
+                        </span>
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full capitalize <%= colorClass %>">
+                            <%= c.niveau %>
+                        </span>
+                    </div>
+                    <% if (c.commentaire) { %>
+                    <div class="sm:col-span-2 -mt-1 pl-3 text-xs text-gray-500 italic"><%= c.commentaire %></div>
+                    <% } %>
+                    <% }); %>
+                </div>
+            </div>
+            <% } %>
+
+            <% if (autoPositionnement.besoin_amenagement) { %>
+            <div class="bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 text-sm text-orange-800">
+                <i class="bi bi-universal-access"></i>
+                <strong>Aménagement demandé :</strong>
+                <%= autoPositionnement.detail_amenagement || 'Non précisé' %>
+            </div>
+            <% } %>
+
+            <% if ((!autoPrerequisReponses || autoPrerequisReponses.length === 0) && (!autoCompetences || autoCompetences.length === 0)) { %>
+            <p class="text-sm text-blue-600 italic">Le stagiaire n'a pas encore renseigné ses compétences.</p>
             <% } %>
         </div>
     </div>
+    <% } else { %>
+    <div class="bg-orange-50 border border-orange-200 text-orange-800 px-4 py-3 rounded-lg mb-6 text-sm flex items-center gap-2">
+        <i class="bi bi-hourglass-split text-lg"></i>
+        <div>
+            <strong>En attente du stagiaire</strong> — Le stagiaire n'a pas encore rempli son test de positionnement.
+            Vous pourrez valider une fois que le stagiaire aura soumis son auto-évaluation.
+        </div>
+    </div>
+    <% } %>
 
-    <!-- Section 3: Handicap / Amenagement -->
-    <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
-        <h2 class="text-xl font-bold text-gray-800 mb-4">
-            <i class="bi bi-universal-access"></i> 3. Besoin d'amenagement
+    <!-- ===== Zone de validation formateur ===== -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-1">
+            <i class="bi bi-person-check text-capdeveo-blue"></i> Validation du formateur
         </h2>
+        <p class="text-sm text-gray-500 mb-5">
+            Vérifiez l'auto-évaluation ci-dessus, ajoutez un commentaire si nécessaire, puis validez.
+        </p>
 
+        <% if (questionnaire && questionnaire.statut === 'complete') { %>
+        <!-- Déjà validé — mode lecture -->
+        <div class="bg-green-50 border border-green-200 rounded-lg px-4 py-3 mb-4 flex items-start gap-3">
+            <i class="bi bi-check-circle-fill text-green-600 text-lg mt-0.5"></i>
+            <div>
+                <p class="font-semibold text-green-800 text-sm">Positionnement validé</p>
+                <% if (questionnaire.completed_at) { %>
+                    <p class="text-xs text-green-600 mt-0.5">
+                        Le <%= new Date(questionnaire.completed_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) %>
+                    </p>
+                <% } %>
+            </div>
+        </div>
+        <% if (questionnaire.commentaire_formateur) { %>
+        <div class="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700">
+            <p class="text-xs font-semibold text-gray-500 mb-1"><i class="bi bi-chat-left-text"></i> Commentaire</p>
+            <%= questionnaire.commentaire_formateur %>
+        </div>
+        <% } %>
+
+        <% } else { %>
+        <!-- Formulaire de validation -->
         <div class="mb-4">
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="besoinAmenagement" class="w-5 h-5 rounded border-gray-300 text-capdeveo-blue focus:ring-capdeveo-blue"
-                       <%= questionnaire && questionnaire.besoin_amenagement ? 'checked' : '' %>>
-                <span class="text-gray-700 font-medium">Le stagiaire a besoin d'un amenagement particulier (handicap, situation specifique)</span>
+            <label for="commentaireFormateur" class="block text-sm font-medium text-gray-700 mb-1">
+                Commentaire <span class="font-normal text-gray-400">(optionnel)</span>
             </label>
+            <textarea id="commentaireFormateur" rows="4"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                      placeholder="Ex : Auto-évaluation cohérente avec le profil. Niveau intermédiaire confirmé…"
+            ><%= questionnaire && questionnaire.commentaire_formateur ? questionnaire.commentaire_formateur : '' %></textarea>
         </div>
-        <div id="amenagementDetail" class="<%= questionnaire && questionnaire.besoin_amenagement ? '' : 'hidden' %>">
-            <textarea id="detailAmenagement" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      placeholder="Decrivez les amenagements necessaires..."><%= questionnaire && questionnaire.detail_amenagement ? questionnaire.detail_amenagement : '' %></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100">
+            <% if (!autoPositionnement) { %>
+                <p class="text-xs text-orange-600 italic">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    La validation est possible uniquement après réception du test du stagiaire
+                </p>
+            <% } else { %>
+                <p class="text-xs text-gray-400 italic">
+                    <i class="bi bi-info-circle"></i>
+                    La validation est définitive et consignée dans les logs Qualiopi
+                </p>
+            <% } %>
+            <div class="flex gap-3">
+                <button id="btnSave" onclick="saveComment()"
+                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-lg transition">
+                    <i class="bi bi-save"></i> Enregistrer le commentaire
+                </button>
+                <button id="btnValider" onclick="validerPositionnement()"
+                        <%= !autoPositionnement ? 'disabled' : '' %>
+                        class="px-5 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition flex items-center gap-2">
+                    <i class="bi bi-check-circle-fill"></i> Valider le positionnement
+                </button>
+            </div>
         </div>
+        <% } %>
     </div>
 
-    <!-- Boutons d'action -->
-    <div class="flex justify-between items-center">
-        <a href="/formateur/stagiaires" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition">
-            Annuler
-        </a>
-        <div class="flex gap-3">
-            <button onclick="savePositionnement(false)" class="px-6 py-2 bg-capdeveo-blue hover:bg-capdeveo-blue-dark text-white rounded-lg transition">
-                <i class="bi bi-save"></i> Enregistrer le brouillon
-            </button>
-            <% if (questionnaire && questionnaire.statut !== 'complete') { %>
-                <button onclick="savePositionnement(true)" class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition">
-                    <i class="bi bi-check-circle"></i> Marquer comme complete
-                </button>
-            <% } %>
-        </div>
-    </div>
 </div>
 
 <script>
-var prereqIndex = document.querySelectorAll('.prerequis-row').length;
-
-function addPrereq() {
-    var container = document.getElementById('prerequisContainer');
-    var div = document.createElement('div');
-    div.className = 'prerequis-row flex items-start gap-4 mb-4 p-4 bg-gray-50 rounded-lg';
-    div.dataset.index = prereqIndex;
-    div.innerHTML = '<div class="flex-1">' +
-        '<input type="text" class="prereq-question w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Question prerequis...">' +
-        '</div>' +
-        '<div class="flex items-center gap-4">' +
-        '<label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="prereq_' + prereqIndex + '" value="true" class="prereq-reponse"><span class="text-sm text-green-700 font-medium">Oui</span></label>' +
-        '<label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="prereq_' + prereqIndex + '" value="false" class="prereq-reponse" checked><span class="text-sm text-red-700 font-medium">Non</span></label>' +
-        '</div>' +
-        '<input type="text" class="prereq-commentaire w-48 px-3 py-2 border border-gray-300 rounded-lg text-sm" placeholder="Commentaire...">' +
-        '<button type="button" onclick="removePrereq(this)" class="text-red-500 hover:text-red-700"><i class="bi bi-trash"></i></button>';
-    container.appendChild(div);
-    prereqIndex++;
-}
-
-function removePrereq(btn) {
-    btn.closest('.prerequis-row').remove();
-}
-
-document.getElementById('besoinAmenagement').addEventListener('change', function() {
-    document.getElementById('amenagementDetail').classList.toggle('hidden', !this.checked);
-});
-
-function collectData() {
-    var prerequis = [];
-    document.querySelectorAll('.prerequis-row').forEach(function(row) {
-        var question = row.querySelector('.prereq-question').value.trim();
-        if (!question) return;
-        var radios = row.querySelectorAll('.prereq-reponse');
-        var reponse = false;
-        radios.forEach(function(r) { if (r.checked) reponse = r.value === 'true'; });
-        var commentaire = row.querySelector('.prereq-commentaire').value.trim();
-        prerequis.push({ question: question, reponse: reponse, commentaire: commentaire });
-    });
-
-    var competences = [];
-    document.querySelectorAll('.competence-row').forEach(function(row) {
-        var objectifId = row.dataset.objectifId;
-        var titre = row.querySelector('h4').textContent.trim();
-        var niveauRadio = row.querySelector('.comp-niveau:checked');
-        if (!niveauRadio) return;
-        var commentaire = row.querySelector('.comp-commentaire').value.trim();
-        competences.push({
-            objectif_id: objectifId,
-            competence_titre: titre,
-            niveau: niveauRadio.value,
-            commentaire: commentaire
-        });
-    });
-
-    return {
-        inscription_id: '<%= inscription.id %>',
-        prerequis: prerequis,
-        competences: competences,
-        besoin_amenagement: document.getElementById('besoinAmenagement').checked,
-        detail_amenagement: document.getElementById('detailAmenagement').value.trim()
-    };
+function toggleAutopos() {
+    var content = document.getElementById('autoposContent');
+    var chevron = document.getElementById('autoposChevron');
+    if (!content || !chevron) return;
+    var hidden = content.classList.toggle('hidden');
+    chevron.style.transform = hidden ? 'rotate(-90deg)' : '';
 }
 
 function showAlert(message, type) {
     var container = document.getElementById('alertContainer');
-    container.innerHTML = '<div class="' + (type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800') + ' border px-4 py-3 rounded-lg mb-6 text-sm font-medium">' +
-        '<i class="bi bi-' + (type === 'success' ? 'check-circle-fill' : 'exclamation-circle-fill') + '"></i> ' + message + '</div>';
-    setTimeout(function() { container.innerHTML = ''; }, 5000);
+    if (!container) return;
+    var div = document.createElement('div');
+    var isSuccess = type === 'success';
+    div.className = (isSuccess
+        ? 'bg-green-50 border-green-200 text-green-800'
+        : 'bg-red-50 border-red-200 text-red-800') +
+        ' border px-4 py-3 rounded-lg mb-4 text-sm font-medium flex items-center gap-2';
+    var icon = document.createElement('i');
+    icon.className = 'bi bi-' + (isSuccess ? 'check-circle-fill' : 'exclamation-circle-fill');
+    var text = document.createTextNode(' ' + message);
+    div.appendChild(icon);
+    div.appendChild(text);
+    container.textContent = '';
+    container.appendChild(div);
+    if (isSuccess) setTimeout(function() { container.textContent = ''; }, 4000);
 }
 
-async function savePositionnement(complete) {
-    var data = collectData();
+function setLoading(loading) {
+    var btnSave = document.getElementById('btnSave');
+    var btnValider = document.getElementById('btnValider');
+    if (btnSave) btnSave.disabled = loading;
+    if (btnValider) btnValider.disabled = loading;
+}
 
+async function postPositionnement(valider) {
+    var commentaire = document.getElementById('commentaireFormateur');
+    var body = {
+        inscription_id: '<%= inscription.id %>',
+        commentaire_formateur: commentaire ? commentaire.value.trim() : '',
+        valider: valider
+    };
+    var res = await fetch('/formateur/positionnement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    return res.json();
+}
+
+async function saveComment() {
+    setLoading(true);
     try {
-        var response = await fetch('/formateur/positionnement', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
-        var result = await response.json();
-
+        var result = await postPositionnement(false);
         if (result.success) {
-            if (complete) {
-                var completeResponse = await fetch('/formateur/positionnement/' + result.questionnaire_id + '/complete', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                var completeResult = await completeResponse.json();
-                if (completeResult.success) {
-                    showAlert('Questionnaire enregistre et marque comme complete !', 'success');
-                    setTimeout(function() { window.location.reload(); }, 1500);
-                } else {
-                    showAlert('Enregistre mais erreur lors de la completion: ' + (completeResult.error || ''), 'error');
-                }
-            } else {
-                showAlert('Questionnaire enregistre avec succes !', 'success');
-                setTimeout(function() { window.location.reload(); }, 1500);
-            }
+            showAlert('Commentaire enregistré.', 'success');
         } else {
-            showAlert('Erreur: ' + (result.error || 'Echec de l\'enregistrement'), 'error');
+            showAlert('Erreur : ' + (result.error || 'Échec'), 'error');
         }
-    } catch (error) {
-        console.error('Erreur:', error);
-        showAlert('Erreur de connexion', 'error');
+    } catch (e) {
+        showAlert('Erreur réseau', 'error');
     }
+    setLoading(false);
+}
+
+async function validerPositionnement() {
+    setLoading(true);
+    try {
+        var result = await postPositionnement(true);
+        if (result.success) {
+            showAlert('Positionnement validé avec succès !', 'success');
+            setTimeout(function() { window.location.reload(); }, 1500);
+        } else {
+            showAlert('Erreur : ' + (result.error || 'Échec'), 'error');
+        }
+    } catch (e) {
+        showAlert('Erreur réseau', 'error');
+    }
+    setLoading(false);
 }
 </script>
 

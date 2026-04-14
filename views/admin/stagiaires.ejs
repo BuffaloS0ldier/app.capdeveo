@@ -263,6 +263,18 @@ function openEditModal(stagiaire) {
                 </div>
                 <div class="ml-3 flex flex-col gap-2">
                     ${datesButton}
+                    ${statut === 'en_cours' ? `
+                    <button type="button"
+                            onclick="terminerFormation('${inscription.id}', '${formationNom}')"
+                            class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded inline-flex items-center gap-1">
+                        <i class="bi bi-check-circle"></i> Terminer
+                    </button>` : ''}
+                    ${statut === 'terminee' ? `
+                    <button type="button"
+                            onclick="reprendreFormation('${inscription.id}', '${formationNom}')"
+                            class="px-3 py-1 bg-orange-500 hover:bg-orange-600 text-white text-sm rounded inline-flex items-center gap-1">
+                        <i class="bi bi-arrow-counterclockwise"></i> Reprendre
+                    </button>` : ''}
                     <button type="button"
                             onclick="confirmDeleteInscription('${inscription.id}', '${stagiaire.id}', '${formationNom}')"
                             class="px-3 py-1 bg-red-500 hover:bg-red-600 text-white text-sm rounded">
@@ -316,6 +328,36 @@ function confirmDeleteInscription(inscriptionId, stagiaireId, formationNom) {
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = `/admin/stagiaires/${stagiaireId}/inscriptions/${inscriptionId}/delete`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function terminerFormation(inscriptionId, formationNom) {
+    if (confirm(`Marquer la formation "${formationNom}" comme terminée ?\n\nCela débloquera le questionnaire de satisfaction pour le stagiaire.`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/inscriptions/${inscriptionId}/statut`;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'statut';
+        input.value = 'terminee';
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function reprendreFormation(inscriptionId, formationNom) {
+    if (confirm(`Remettre la formation "${formationNom}" en cours ?`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/inscriptions/${inscriptionId}/statut`;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'statut';
+        input.value = 'en_cours';
+        form.appendChild(input);
         document.body.appendChild(form);
         form.submit();
     }

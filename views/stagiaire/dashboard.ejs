@@ -1,6 +1,33 @@
 <%- include('../partials/header', { user }) %>
 
 <div class="container mx-auto px-4 py-8">
+
+    <%
+        const satManquantes = (typeof inscriptionsTerminees !== 'undefined' ? inscriptionsTerminees : [])
+            .filter(function(insc) {
+                return !(typeof qualiopiMap !== 'undefined' && qualiopiMap[insc.id] && qualiopiMap[insc.id].satisfaction);
+            });
+    %>
+    <% if (satManquantes.length > 0) { %>
+    <div class="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-4 animate-pulse">
+        <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-exclamation-triangle-fill text-red-600 text-lg"></i>
+        </div>
+        <div class="flex-1">
+            <p class="text-sm font-bold text-red-800 mb-1">Questionnaire<%= satManquantes.length > 1 ? 's' : '' %> de satisfaction à compléter</p>
+            <p class="text-xs text-red-600 mb-3">Votre formation est terminée. Merci de remplir le questionnaire de satisfaction.</p>
+            <div class="flex flex-wrap gap-2">
+                <% satManquantes.forEach(function(insc) { %>
+                <a href="/stagiaire/satisfaction/<%= insc.id %>"
+                   class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white transition">
+                    <i class="bi bi-star-fill"></i> <%= insc.formation.nom %>
+                </a>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+    <% } %>
+
     <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-800">Bonjour <%= user.prenom %> !</h1>
         <p class="text-gray-600 mt-2">Bienvenue sur votre espace de formation</p>
@@ -451,9 +478,9 @@
                                     <% if (inscription.statut === 'terminee') { %>
                                         <a href="/stagiaire/satisfaction/<%= inscription.id %>"
                                            class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition
-                                               <% if (qi.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100<% } %>">
-                                            <i class="bi bi-<%= qi.satisfaction ? 'check-circle-fill' : 'star' %>"></i>
-                                            Satisfaction
+                                               <% if (qi.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 animate-pulse<% } %>">
+                                            <i class="bi bi-<%= qi.satisfaction ? 'check-circle-fill' : 'exclamation-triangle-fill' %>"></i>
+                                            Satisfaction<% if (!qi.satisfaction) { %> obligatoire<% } %>
                                         </a>
                                     <% } else { %>
                                         <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed">
@@ -597,9 +624,9 @@
                             </a>
                             <a href="/stagiaire/satisfaction/<%= insc.id %>"
                                class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition
-                                   <% if (qt.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100<% } %>">
-                                <i class="bi bi-<%= qt.satisfaction ? 'check-circle-fill' : 'star' %>"></i>
-                                Satisfaction
+                                   <% if (qt.satisfaction) { %>bg-green-50 text-green-700 border border-green-200 hover:bg-green-100<% } else { %>bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 animate-pulse<% } %>">
+                                <i class="bi bi-<%= qt.satisfaction ? 'check-circle-fill' : 'exclamation-triangle-fill' %>"></i>
+                                Satisfaction<% if (!qt.satisfaction) { %> obligatoire<% } %>
                             </a>
                         </div>
                     </div>
@@ -802,5 +829,18 @@
     });
 })();
 </script>
+
+<!-- NC#5 Qualiopi — Référent handicap -->
+<div class="container mx-auto px-4 pb-6">
+    <div class="bg-blue-50 border border-blue-200 rounded-xl px-5 py-4 flex items-center gap-4">
+        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+            <i class="bi bi-universal-access text-blue-600 text-xl"></i>
+        </div>
+        <div>
+            <p class="text-sm font-semibold text-blue-800">Référent handicap Capdeveo</p>
+            <p class="text-xs text-blue-600 mt-0.5">Besoin d'un aménagement ou d'une adaptation ? Contactez notre référente : <strong>Hélène Sanchez</strong> — <a href="mailto:contact@capdeveo.fr" class="underline hover:text-blue-800">contact@capdeveo.fr</a></p>
+        </div>
+    </div>
+</div>
 
 <%- include('../partials/footer') %>

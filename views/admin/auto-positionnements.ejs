@@ -15,29 +15,35 @@
         <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"><%= error %></div>
     <% } %>
 
-    <!-- KPIs -->
+    <!-- KPIs + Export -->
     <% var k = (typeof kpis !== 'undefined') ? kpis : {}; %>
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-        <div class="bg-white rounded-lg shadow p-4 text-center">
-            <p class="text-sm text-gray-500 mb-1">Inscriptions actives</p>
-            <p class="text-3xl font-bold text-gray-800"><%= k.totalInscriptions || 0 %></p>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 flex-1">
+            <div class="bg-white rounded-lg shadow p-4 text-center">
+                <p class="text-sm text-gray-500 mb-1">Total inscriptions</p>
+                <p class="text-3xl font-bold text-gray-800"><%= k.totalInscriptions || 0 %></p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 text-center">
+                <p class="text-sm text-gray-500 mb-1">Validés</p>
+                <p class="text-3xl font-bold text-green-600"><%= k.totalComplete || 0 %></p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 text-center">
+                <p class="text-sm text-gray-500 mb-1">Brouillons</p>
+                <p class="text-3xl font-bold text-orange-600"><%= k.totalBrouillon || 0 %></p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 text-center">
+                <p class="text-sm text-gray-500 mb-1">En attente</p>
+                <p class="text-3xl font-bold text-red-500"><%= k.totalEnAttente || 0 %></p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 text-center">
+                <p class="text-sm text-gray-500 mb-1">Taux completion</p>
+                <p class="text-3xl font-bold <%= k.tauxCompletion >= 75 ? 'text-green-600' : k.tauxCompletion >= 50 ? 'text-yellow-600' : 'text-red-600' %>"><%= k.tauxCompletion || 0 %>%</p>
+            </div>
         </div>
-        <div class="bg-white rounded-lg shadow p-4 text-center">
-            <p class="text-sm text-gray-500 mb-1">Tests remplis</p>
-            <p class="text-3xl font-bold text-capdeveo-blue"><%= k.totalAP || 0 %></p>
-        </div>
-        <div class="bg-white rounded-lg shadow p-4 text-center">
-            <p class="text-sm text-gray-500 mb-1">Completes</p>
-            <p class="text-3xl font-bold text-green-600"><%= k.totalComplete || 0 %></p>
-        </div>
-        <div class="bg-white rounded-lg shadow p-4 text-center">
-            <p class="text-sm text-gray-500 mb-1">Brouillons</p>
-            <p class="text-3xl font-bold text-orange-600"><%= k.totalBrouillon || 0 %></p>
-        </div>
-        <div class="bg-white rounded-lg shadow p-4 text-center">
-            <p class="text-sm text-gray-500 mb-1">Taux completion</p>
-            <p class="text-3xl font-bold <%= k.tauxCompletion >= 75 ? 'text-green-600' : k.tauxCompletion >= 50 ? 'text-yellow-600' : 'text-red-600' %>"><%= k.tauxCompletion || 0 %>%</p>
-        </div>
+        <a href="/admin/auto-positionnements/export-csv"
+           class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors">
+            <i class="bi bi-download"></i> Exporter CSV
+        </a>
     </div>
 
     <!-- Niveaux par formation -->
@@ -83,26 +89,34 @@
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stagiaire</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formation</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Statut</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Competences</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Amenagement</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formateur</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Statut test</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Compétences</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Aménagement</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     <% positionnements.forEach(function(p) { %>
-                        <tr>
+                        <tr class="<%= !p.id ? 'bg-red-50' : '' %>">
                             <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
                                 <%= p.stagiaire.prenom %> <%= p.stagiaire.nom %>
+                                <div class="text-xs text-gray-400"><%= p.stagiaire.email %></div>
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-gray-600">
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-600 text-sm">
                                 <%= p.formation.nom %>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-gray-500 text-sm">
+                                <% if (p.formateur) { %><%= p.formateur.prenom %> <%= p.formateur.nom %><% } else { %>-<% } %>
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap text-center">
-                                <span class="px-2 py-1 rounded-full text-xs font-semibold
-                                    <% if (p.statut === 'complet') { %>bg-green-100 text-green-800<% } else { %>bg-orange-100 text-orange-800<% } %>">
-                                    <%= p.statut === 'complet' ? 'Complete' : 'Brouillon' %>
-                                </span>
+                                <% if (p.statut === 'complet') { %>
+                                    <span class="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800"><i class="bi bi-check-circle-fill"></i> Validé</span>
+                                <% } else if (p.statut === 'brouillon') { %>
+                                    <span class="px-2 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800"><i class="bi bi-pencil"></i> Brouillon</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700"><i class="bi bi-hourglass-split"></i> En attente du stagiaire</span>
+                                <% } %>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-600">
                                 <%= p.competences ? p.competences.length : 0 %>
@@ -110,18 +124,20 @@
                             <td class="px-6 py-4 whitespace-nowrap text-center">
                                 <% if (p.besoin_amenagement) { %>
                                     <span class="text-orange-600 font-semibold text-sm"><i class="bi bi-exclamation-triangle-fill"></i> Oui</span>
-                                <% } else { %>
+                                <% } else if (p.id) { %>
                                     <span class="text-gray-400 text-sm">Non</span>
+                                <% } else { %>
+                                    <span class="text-gray-300 text-sm">-</span>
                                 <% } %>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                <%= new Date(p.created_at).toLocaleDateString('fr-FR') %>
+                                <% if (p.created_at) { %><%= new Date(p.created_at).toLocaleDateString('fr-FR') %><% } else { %><span class="text-gray-300">-</span><% } %>
                             </td>
                         </tr>
                         <!-- Detail competences -->
                         <% if (p.competences && p.competences.length > 0) { %>
                             <tr class="bg-gray-50">
-                                <td colspan="6" class="px-6 py-3">
+                                <td colspan="7" class="px-6 py-3">
                                     <div class="flex flex-wrap gap-2">
                                         <% p.competences.forEach(function(c) {
                                             var color = c.niveau === 'debutant' ? 'red' : c.niveau === 'intermediaire' ? 'orange' : c.niveau === 'avance' ? 'blue' : 'green';
@@ -132,7 +148,7 @@
                                         <% }); %>
                                     </div>
                                     <% if (p.besoin_amenagement && p.detail_amenagement) { %>
-                                        <p class="text-sm text-orange-700 mt-2"><strong>Amenagement:</strong> <%= p.detail_amenagement %></p>
+                                        <p class="text-sm text-orange-700 mt-2"><strong>Aménagement:</strong> <%= p.detail_amenagement %></p>
                                     <% } %>
                                 </td>
                             </tr>
@@ -144,7 +160,7 @@
     <% } else { %>
         <div class="bg-white rounded-lg shadow p-8 text-center">
             <i class="bi bi-clipboard2-pulse text-3xl text-gray-400 mb-3 block"></i>
-            <p class="text-gray-600">Aucun auto-positionnement pour le moment</p>
+            <p class="text-gray-600">Aucune inscription active pour le moment</p>
         </div>
     <% } %>
 </div>

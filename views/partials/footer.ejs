@@ -25,6 +25,13 @@
                         <i class="bi bi-envelope"></i>
                         <span>Contact</span>
                     </a>
+                    <% if (locals.user && locals.user.role === 'stagiaire') { %>
+                    <span class="text-white/40">•</span>
+                    <a href="/stagiaire/reglement-interieur" class="hover:text-capdeveo-yellow transition-colors duration-200 flex items-center gap-1">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <span>Règlement intérieur</span>
+                    </a>
+                    <% } %>
                 </div>
 
                 <!-- Badge -->

@@ -1,0 +1,679 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <!-- En-tête -->
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-800">
+                <i class="bi bi-graph-up-arrow text-blue-600"></i> Plan d'Amélioration Continue
+            </h1>
+            <p class="text-gray-500 mt-1 text-sm">NC#11 Qualiopi &mdash; Ind. 31 &ndash; Crit. 7</p>
+        </div>
+        <button onclick="openModal('modal-nouvelle-action')"
+                class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold shadow transition">
+            <i class="bi bi-plus-circle"></i> Nouvelle action
+        </button>
+    </div>
+
+    <!-- Messages flash -->
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-check-circle-fill"></i> <%= success %>
+        </div>
+    <% } %>
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i> <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white rounded-xl shadow p-4 border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500 font-medium">Ouvertes</p>
+                    <p class="text-3xl font-bold text-blue-600"><%= stats.ouvert %></p>
+                </div>
+                <div class="bg-blue-100 rounded-full p-3">
+                    <i class="bi bi-calendar2-check text-blue-600 text-xl"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4 border-l-4 border-yellow-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500 font-medium">En cours</p>
+                    <p class="text-3xl font-bold text-yellow-600"><%= stats.en_cours %></p>
+                </div>
+                <div class="bg-yellow-100 rounded-full p-3">
+                    <i class="bi bi-hourglass-split text-yellow-600 text-xl"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4 border-l-4 border-green-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500 font-medium">Résolues</p>
+                    <p class="text-3xl font-bold text-green-600"><%= stats.resolu %></p>
+                </div>
+                <div class="bg-green-100 rounded-full p-3">
+                    <i class="bi bi-check-circle-fill text-green-600 text-xl"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-4 border-l-4 border-red-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-500 font-medium">En retard</p>
+                    <p class="text-3xl font-bold text-red-600"><%= stats.en_retard %></p>
+                </div>
+                <div class="bg-red-100 rounded-full p-3">
+                    <i class="bi bi-exclamation-circle-fill text-red-600 text-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kanban -->
+    <%
+        const now = new Date();
+        function isEnRetard(action) {
+            if (!action.date_cible || action.statut === 'resolu') return false;
+            return new Date(action.date_cible) < now;
+        }
+        function prioriteBadge(p) {
+            if (p === 'urgente') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-700"><i class="bi bi-circle-fill"></i> Urgente</span>';
+            if (p === 'haute')   return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-700"><i class="bi bi-circle-fill"></i> Haute</span>';
+            if (p === 'basse')   return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-600"><i class="bi bi-circle-fill"></i> Basse</span>';
+            return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700"><i class="bi bi-circle-fill"></i> Normale</span>';
+        }
+        function fmtDate(d) {
+            if (!d) return '—';
+            return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+        const planifiees = actions.filter(a => a.statut === 'ouvert');
+        const enCours    = actions.filter(a => a.statut === 'en_cours');
+        const terminees  = actions.filter(a => a.statut === 'resolu');
+    %>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- ===== Colonne Planifié ===== -->
+        <div class="flex flex-col">
+            <div class="bg-blue-600 text-white rounded-t-xl px-4 py-3 flex items-center gap-2 font-semibold">
+                <i class="bi bi-calendar2-week"></i> Ouvert
+                <span class="ml-auto bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded-full"><%= planifiees.length %></span>
+            </div>
+            <div class="bg-blue-50 rounded-b-xl min-h-[200px] p-3 space-y-3 flex-1">
+                <% if (planifiees.length === 0) { %>
+                    <p class="text-center text-blue-300 text-sm py-8"><i class="bi bi-inbox"></i> Aucune action planifiée</p>
+                <% } %>
+                <% planifiees.forEach(function(action) {
+                    const suivis = (suivisMap[action.id] || []).slice(-2).reverse();
+                    const retard = isEnRetard(action);
+                %>
+                    <div class="bg-white rounded-lg shadow-sm border border-blue-100 p-3 hover:shadow transition">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="font-bold text-gray-800 text-sm leading-snug flex-1"><%= action.titre %></h3>
+                        </div>
+                        <div class="flex flex-wrap gap-1 mb-2">
+                            <% if (action.indicateur_qualiopi) { %>
+                                <span class="px-1.5 py-0.5 bg-gray-100 text-gray-500 text-xs rounded"><%= action.indicateur_qualiopi %></span>
+                            <% } %>
+                            <%- prioriteBadge(action.priorite) %>
+                        </div>
+                        <% if (action.description) { %>
+                            <p class="text-xs text-gray-500 mb-2 line-clamp-2"><%= action.description %></p>
+                        <% } %>
+                        <div class="text-xs text-gray-500 space-y-0.5 mb-2">
+                            <% if (action.responsable) { %>
+                                <div><i class="bi bi-person"></i> <%= action.responsable %></div>
+                            <% } %>
+                            <% if (action.source) { %>
+                                <div><i class="bi bi-tag"></i> Source : <%= action.source %></div>
+                            <% } %>
+                            <% if (action.date_cible) { %>
+                                <div class="<%= retard ? 'text-red-600 font-semibold' : '' %>">
+                                    <i class="bi bi-calendar-event<%= retard ? '-fill' : '' %>"></i>
+                                    Échéance : <%= fmtDate(action.date_cible) %>
+                                    <% if (retard) { %><span class="text-red-500"> ⚠ En retard</span><% } %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <!-- Historique suivi -->
+                        <% if (suivis.length > 0) { %>
+                            <div class="border-t border-gray-100 pt-2 mt-2 space-y-1">
+                                <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Suivi</p>
+                                <% suivis.forEach(function(s) { %>
+                                    <div class="text-xs text-gray-500 bg-gray-50 rounded px-2 py-1">
+                                        <span class="text-gray-400"><%= fmtDate(s.date_suivi) %></span>
+                                        <% if (s.ancien_statut && s.nouveau_statut) { %>
+                                            <span class="mx-1 text-gray-400">&rarr;</span><strong><%= s.nouveau_statut %></strong>
+                                        <% } %>
+                                        <% if (s.commentaire) { %><br><span><%= s.commentaire %></span><% } %>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        <% } %>
+                        <!-- Actions -->
+                        <div class="flex gap-1.5 mt-3 flex-wrap">
+                            <button onclick="openModifierAction(<%= JSON.stringify({
+                                id: action.id,
+                                titre: action.titre,
+                                description: action.description || '',
+                                type: action.type || 'interne',
+                                source: action.source || 'interne',
+                                indicateur_qualiopi: action.indicateur_qualiopi || '',
+                                priorite: action.priorite || 'normale',
+                                statut: action.statut,
+                                responsable: action.responsable || '',
+                                date_cible: action.date_cible || '',
+                                efficacite_note: action.efficacite_note || ''
+                            }) %>)"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded transition">
+                                <i class="bi bi-pencil"></i> Modifier
+                            </button>
+                            <button onclick="openChangerStatut(<%= action.id %>, '<%= action.statut %>')"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-purple-100 hover:bg-purple-200 text-purple-800 rounded transition">
+                                <i class="bi bi-arrow-left-right"></i> Statut
+                            </button>
+                            <button onclick="confirmDeleteAction(<%= action.id %>, '<%= action.titre.replace(/'/g, "\\'") %>')"
+                                    class="px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded transition">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                <% }) %>
+            </div>
+        </div>
+
+        <!-- ===== Colonne En cours ===== -->
+        <div class="flex flex-col">
+            <div class="bg-yellow-500 text-white rounded-t-xl px-4 py-3 flex items-center gap-2 font-semibold">
+                <i class="bi bi-hourglass-split"></i> En cours
+                <span class="ml-auto bg-yellow-400 text-white text-xs font-bold px-2 py-0.5 rounded-full"><%= enCours.length %></span>
+            </div>
+            <div class="bg-yellow-50 rounded-b-xl min-h-[200px] p-3 space-y-3 flex-1">
+                <% if (enCours.length === 0) { %>
+                    <p class="text-center text-yellow-300 text-sm py-8"><i class="bi bi-inbox"></i> Aucune action en cours</p>
+                <% } %>
+                <% enCours.forEach(function(action) {
+                    const suivis = (suivisMap[action.id] || []).slice(-2).reverse();
+                    const retard = isEnRetard(action);
+                %>
+                    <div class="bg-white rounded-lg shadow-sm border border-yellow-100 p-3 hover:shadow transition">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="font-bold text-gray-800 text-sm leading-snug flex-1"><%= action.titre %></h3>
+                        </div>
+                        <div class="flex flex-wrap gap-1 mb-2">
+                            <% if (action.indicateur_qualiopi) { %>
+                                <span class="px-1.5 py-0.5 bg-gray-100 text-gray-500 text-xs rounded"><%= action.indicateur_qualiopi %></span>
+                            <% } %>
+                            <%- prioriteBadge(action.priorite) %>
+                        </div>
+                        <% if (action.description) { %>
+                            <p class="text-xs text-gray-500 mb-2 line-clamp-2"><%= action.description %></p>
+                        <% } %>
+                        <div class="text-xs text-gray-500 space-y-0.5 mb-2">
+                            <% if (action.responsable) { %>
+                                <div><i class="bi bi-person"></i> <%= action.responsable %></div>
+                            <% } %>
+                            <% if (action.source) { %>
+                                <div><i class="bi bi-tag"></i> Source : <%= action.source %></div>
+                            <% } %>
+                            <% if (action.date_cible) { %>
+                                <div class="<%= retard ? 'text-red-600 font-semibold' : '' %>">
+                                    <i class="bi bi-calendar-event<%= retard ? '-fill' : '' %>"></i>
+                                    Échéance : <%= fmtDate(action.date_cible) %>
+                                    <% if (retard) { %><span class="text-red-500"> ⚠ En retard</span><% } %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <% if (suivis.length > 0) { %>
+                            <div class="border-t border-gray-100 pt-2 mt-2 space-y-1">
+                                <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Suivi</p>
+                                <% suivis.forEach(function(s) { %>
+                                    <div class="text-xs text-gray-500 bg-gray-50 rounded px-2 py-1">
+                                        <span class="text-gray-400"><%= fmtDate(s.date_suivi) %></span>
+                                        <% if (s.ancien_statut && s.nouveau_statut) { %>
+                                            <span class="mx-1 text-gray-400">&rarr;</span><strong><%= s.nouveau_statut %></strong>
+                                        <% } %>
+                                        <% if (s.commentaire) { %><br><span><%= s.commentaire %></span><% } %>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        <% } %>
+                        <div class="flex gap-1.5 mt-3 flex-wrap">
+                            <button onclick="openModifierAction(<%= JSON.stringify({
+                                id: action.id,
+                                titre: action.titre,
+                                description: action.description || '',
+                                type: action.type || 'interne',
+                                source: action.source || 'interne',
+                                indicateur_qualiopi: action.indicateur_qualiopi || '',
+                                priorite: action.priorite || 'normale',
+                                statut: action.statut,
+                                responsable: action.responsable || '',
+                                date_cible: action.date_cible || '',
+                                efficacite_note: action.efficacite_note || ''
+                            }) %>)"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded transition">
+                                <i class="bi bi-pencil"></i> Modifier
+                            </button>
+                            <button onclick="openChangerStatut(<%= action.id %>, '<%= action.statut %>')"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-purple-100 hover:bg-purple-200 text-purple-800 rounded transition">
+                                <i class="bi bi-arrow-left-right"></i> Statut
+                            </button>
+                            <button onclick="confirmDeleteAction(<%= action.id %>, '<%= action.titre.replace(/'/g, "\\'") %>')"
+                                    class="px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded transition">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                <% }) %>
+            </div>
+        </div>
+
+        <!-- ===== Colonne Résolu ===== -->
+        <div class="flex flex-col">
+            <div class="bg-green-600 text-white rounded-t-xl px-4 py-3 flex items-center gap-2 font-semibold">
+                <i class="bi bi-check-circle"></i> Résolu
+                <span class="ml-auto bg-green-500 text-white text-xs font-bold px-2 py-0.5 rounded-full"><%= terminees.length %></span>
+            </div>
+            <div class="bg-green-50 rounded-b-xl min-h-[200px] p-3 space-y-3 flex-1">
+                <% if (terminees.length === 0) { %>
+                    <p class="text-center text-green-300 text-sm py-8"><i class="bi bi-inbox"></i> Aucune action terminée</p>
+                <% } %>
+                <% terminees.forEach(function(action) {
+                    const suivis = (suivisMap[action.id] || []).slice(-2).reverse();
+                %>
+                    <div class="bg-white rounded-lg shadow-sm border border-green-100 p-3 hover:shadow transition">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="font-bold text-gray-800 text-sm leading-snug flex-1"><%= action.titre %></h3>
+                            <span class="shrink-0 px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full font-semibold">
+                                <i class="bi bi-check2"></i> Fait
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-1 mb-2">
+                            <% if (action.indicateur_qualiopi) { %>
+                                <span class="px-1.5 py-0.5 bg-gray-100 text-gray-500 text-xs rounded"><%= action.indicateur_qualiopi %></span>
+                            <% } %>
+                            <%- prioriteBadge(action.priorite) %>
+                        </div>
+                        <% if (action.description) { %>
+                            <p class="text-xs text-gray-500 mb-2 line-clamp-2"><%= action.description %></p>
+                        <% } %>
+                        <div class="text-xs text-gray-500 space-y-0.5 mb-2">
+                            <% if (action.responsable) { %>
+                                <div><i class="bi bi-person"></i> <%= action.responsable %></div>
+                            <% } %>
+                            <% if (action.source) { %>
+                                <div><i class="bi bi-tag"></i> Source : <%= action.source %></div>
+                            <% } %>
+                            <% if (action.date_realisation) { %>
+                                <div class="text-green-600">
+                                    <i class="bi bi-check-circle-fill"></i> Réalisée le : <%= fmtDate(action.date_realisation) %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <% if (action.efficacite_evaluee && action.efficacite_note) { %>
+                            <div class="bg-green-50 border border-green-200 rounded p-2 mb-2 text-xs text-green-800">
+                                <i class="bi bi-star-half"></i> <strong>Efficacité :</strong> <%= action.efficacite_note %>
+                            </div>
+                        <% } %>
+                        <% if (suivis.length > 0) { %>
+                            <div class="border-t border-gray-100 pt-2 mt-2 space-y-1">
+                                <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Suivi</p>
+                                <% suivis.forEach(function(s) { %>
+                                    <div class="text-xs text-gray-500 bg-gray-50 rounded px-2 py-1">
+                                        <span class="text-gray-400"><%= fmtDate(s.date_suivi) %></span>
+                                        <% if (s.ancien_statut && s.nouveau_statut) { %>
+                                            <span class="mx-1 text-gray-400">&rarr;</span><strong><%= s.nouveau_statut %></strong>
+                                        <% } %>
+                                        <% if (s.commentaire) { %><br><span><%= s.commentaire %></span><% } %>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        <% } %>
+                        <div class="flex gap-1.5 mt-3 flex-wrap">
+                            <button onclick="openModifierAction(<%= JSON.stringify({
+                                id: action.id,
+                                titre: action.titre,
+                                description: action.description || '',
+                                type: action.type || 'interne',
+                                source: action.source || 'interne',
+                                indicateur_qualiopi: action.indicateur_qualiopi || '',
+                                priorite: action.priorite || 'normale',
+                                statut: action.statut,
+                                responsable: action.responsable || '',
+                                date_cible: action.date_cible || '',
+                                efficacite_note: action.efficacite_note || ''
+                            }) %>)"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded transition">
+                                <i class="bi bi-pencil"></i> Modifier
+                            </button>
+                            <button onclick="openChangerStatut(<%= action.id %>, '<%= action.statut %>')"
+                                    class="flex-1 text-center px-2 py-1 text-xs bg-purple-100 hover:bg-purple-200 text-purple-800 rounded transition">
+                                <i class="bi bi-arrow-left-right"></i> Statut
+                            </button>
+                            <button onclick="confirmDeleteAction(<%= action.id %>, '<%= action.titre.replace(/'/g, "\\'") %>')"
+                                    class="px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded transition">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                <% }) %>
+            </div>
+        </div>
+
+    </div><!-- /Kanban -->
+
+</div><!-- /container -->
+
+<!-- ===================== Forms de suppression (hidden) ===================== -->
+<% actions.forEach(function(action) { %>
+<form id="delete-form-<%= action.id %>" method="POST" action="/admin/plan-amelioration/<%= action.id %>/delete" class="hidden"></form>
+<% }) %>
+
+<!-- ===================== MODAL : Nouvelle action ===================== -->
+<div id="modal-nouvelle-action" class="hidden fixed inset-0 z-50 modal-overlay bg-black bg-opacity-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between px-6 py-4 border-b">
+            <h2 class="text-xl font-bold text-gray-800"><i class="bi bi-plus-circle text-blue-600"></i> Nouvelle action d'amélioration</h2>
+            <button type="button" onclick="closeModal('modal-nouvelle-action')" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+        <form method="POST" action="/admin/plan-amelioration" class="px-6 py-5 space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" name="titre" required
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                       placeholder="Titre de l'action">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Description</label>
+                <textarea name="description" rows="3"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                          placeholder="Décrivez l'action à mettre en place…"></textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Type</label>
+                    <select name="type" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="reclamation">Réclamation</option>
+                        <option value="alea">Aléa</option>
+                        <option value="difficulte">Difficulté</option>
+                        <option value="interne" selected>Amélioration interne</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Source</label>
+                    <select name="source" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="audit">Audit</option>
+                        <option value="satisfaction">Satisfaction</option>
+                        <option value="reclamation">Réclamation</option>
+                        <option value="interne" selected>Interne</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Indicateur Qualiopi</label>
+                    <input type="text" name="indicateur_qualiopi"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           placeholder="ex : Ind. 31 – Crit. 7">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Priorité</label>
+                    <select name="priorite" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="urgente">Urgente</option>
+                        <option value="haute">Haute</option>
+                        <option value="normale" selected>Normale</option>
+                        <option value="basse">Basse</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Statut initial</label>
+                    <select name="statut" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="ouvert" selected>Ouvert</option>
+                        <option value="en_cours">En cours</option>
+                        <option value="resolu">Résolu</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Responsable</label>
+                    <input type="text" name="responsable"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           placeholder="Nom du responsable">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Date cible</label>
+                    <input type="date" name="date_cible"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('modal-nouvelle-action')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition">
+                    <i class="bi bi-plus-circle"></i> Créer l'action
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL : Modifier action ===================== -->
+<div id="modal-modifier-action" class="hidden fixed inset-0 z-50 modal-overlay bg-black bg-opacity-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between px-6 py-4 border-b">
+            <h2 class="text-xl font-bold text-gray-800"><i class="bi bi-pencil-square text-yellow-500"></i> Modifier l'action</h2>
+            <button type="button" onclick="closeModal('modal-modifier-action')" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+        <form id="form-modifier-action" method="POST" action="" class="px-6 py-5 space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Titre <span class="text-red-500">*</span></label>
+                <input type="text" name="titre" required
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Description</label>
+                <textarea name="description" rows="3"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Type</label>
+                    <select name="type" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="reclamation">Réclamation</option>
+                        <option value="alea">Aléa</option>
+                        <option value="difficulte">Difficulté</option>
+                        <option value="interne">Amélioration interne</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Source</label>
+                    <select name="source" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="audit">Audit</option>
+                        <option value="satisfaction">Satisfaction</option>
+                        <option value="reclamation">Réclamation</option>
+                        <option value="interne">Interne</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Indicateur Qualiopi</label>
+                    <input type="text" name="indicateur_qualiopi"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                           placeholder="ex : Ind. 31 – Crit. 7">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Priorité</label>
+                    <select name="priorite" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="urgente">Urgente</option>
+                        <option value="haute">Haute</option>
+                        <option value="normale">Normale</option>
+                        <option value="basse">Basse</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Statut</label>
+                    <select name="statut" onchange="toggleEfficacite(this.value)"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="ouvert">Ouvert</option>
+                        <option value="en_cours">En cours</option>
+                        <option value="resolu">Résolu</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Responsable</label>
+                    <input type="text" name="responsable"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Date cible</label>
+                    <input type="date" name="date_cible"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+            </div>
+            <!-- Évaluation de l'efficacité (visible seulement si statut = terminé) -->
+            <div id="efficacite-bloc" class="hidden">
+                <label class="block text-sm font-semibold text-gray-700 mb-1">
+                    <i class="bi bi-star-half text-yellow-500"></i> Évaluation de l'efficacité
+                </label>
+                <textarea name="efficacite_note" rows="3"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                          placeholder="Décrire l'efficacité constatée de l'action menée…"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('modal-modifier-action')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg font-semibold transition">
+                    <i class="bi bi-save"></i> Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL : Changer statut ===================== -->
+<div id="modal-changer-statut" class="hidden fixed inset-0 z-50 modal-overlay bg-black bg-opacity-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between px-6 py-4 border-b">
+            <h2 class="text-xl font-bold text-gray-800"><i class="bi bi-arrow-left-right text-purple-600"></i> Changer le statut</h2>
+            <button type="button" onclick="closeModal('modal-changer-statut')" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+        <form id="form-changer-statut" method="POST" action="" class="px-6 py-5 space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Nouveau statut</label>
+                <select name="nouveau_statut"
+                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    <option value="ouvert">Ouvert</option>
+                    <option value="en_cours">En cours</option>
+                    <option value="resolu">Résolu</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Commentaire <span class="text-red-500">*</span></label>
+                <textarea name="commentaire" rows="3" required
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                          placeholder="Expliquer le changement de statut…"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('modal-changer-statut')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition">
+                    <i class="bi bi-check2-circle"></i> Valider
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== JavaScript ===================== -->
+<script>
+function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+}
+
+// Fermer en cliquant sur l'overlay
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+    overlay.addEventListener('click', function(e) {
+        if (e.target === overlay) {
+            overlay.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+    });
+});
+
+// Ouvrir modal Modifier avec les données de l'action
+function openModifierAction(data) {
+    const form = document.getElementById('form-modifier-action');
+    form.action = '/admin/plan-amelioration/' + data.id + '/edit';
+    form.querySelector('[name="titre"]').value = data.titre || '';
+    form.querySelector('[name="description"]').value = data.description || '';
+    form.querySelector('[name="type"]').value = data.type || 'interne';
+    form.querySelector('[name="source"]').value = data.source || 'interne';
+    form.querySelector('[name="indicateur_qualiopi"]').value = data.indicateur_qualiopi || '';
+    form.querySelector('[name="priorite"]').value = data.priorite || 'normale';
+    form.querySelector('[name="statut"]').value = data.statut || 'ouvert';
+    form.querySelector('[name="responsable"]').value = data.responsable || '';
+
+    // Date cible : on prend juste les 10 premiers caractères (YYYY-MM-DD)
+    const dc = data.date_cible ? String(data.date_cible).substring(0, 10) : '';
+    form.querySelector('[name="date_cible"]').value = dc;
+
+    form.querySelector('[name="efficacite_note"]').value = data.efficacite_note || '';
+    toggleEfficacite(data.statut);
+    openModal('modal-modifier-action');
+}
+
+// Afficher/masquer le champ efficacité selon le statut
+function toggleEfficacite(statut) {
+    const bloc = document.getElementById('efficacite-bloc');
+    if (statut === 'resolu') {
+        bloc.classList.remove('hidden');
+    } else {
+        bloc.classList.add('hidden');
+    }
+}
+
+// Ouvrir modal Changer statut
+function openChangerStatut(id, statutActuel) {
+    const form = document.getElementById('form-changer-statut');
+    form.action = '/admin/plan-amelioration/' + id + '/statut';
+    form.querySelector('[name="nouveau_statut"]').value = statutActuel || 'ouvert';
+    form.querySelector('[name="commentaire"]').value = '';
+    openModal('modal-changer-statut');
+}
+
+// Confirmer suppression
+function confirmDeleteAction(id, titre) {
+    if (confirm('Supprimer l\'action "' + titre + '" ?\nCette opération est irréversible.')) {
+        document.getElementById('delete-form-' + id).submit();
+    }
+}
+</script>
+
+<%- include('../partials/footer') %>

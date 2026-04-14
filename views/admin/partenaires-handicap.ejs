@@ -1,0 +1,415 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-1">♿ Partenaires Handicap</h1>
+        <p class="text-gray-500 text-sm">
+            <i class="bi bi-patch-check"></i>
+            NC#8 Qualiopi &mdash; Indicateur 26, Critère 6 : Accessibilité et accompagnement des personnes en situation de handicap
+        </p>
+    </div>
+
+    <!-- Flash messages -->
+    <% if (locals.success) { %>
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-check-circle-fill"></i>
+            <%= success %>
+        </div>
+    <% } %>
+
+    <% if (locals.error) { %>
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <%= error %>
+        </div>
+    <% } %>
+
+    <!-- Two-column layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- LEFT: Partenaires -->
+        <div class="bg-white rounded-xl shadow p-6">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-xl font-bold text-gray-700 flex items-center gap-2">
+                    <i class="bi bi-people-fill text-blue-600"></i> Partenaires
+                </h2>
+                <button onclick="openModal('addPartenaireModal')"
+                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1">
+                    <i class="bi bi-plus-lg"></i> Ajouter un partenaire
+                </button>
+            </div>
+
+            <% if (partenaires && partenaires.length > 0) { %>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 text-gray-500 uppercase text-xs">
+                            <tr>
+                                <th class="px-3 py-2 rounded-tl-lg">Nom</th>
+                                <th class="px-3 py-2">Contact</th>
+                                <th class="px-3 py-2">Spécialité</th>
+                                <th class="px-3 py-2 text-center">Statut</th>
+                                <th class="px-3 py-2 rounded-tr-lg text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <% partenaires.forEach(p => { %>
+                                <tr class="hover:bg-gray-50 transition">
+                                    <td class="px-3 py-3 font-semibold text-gray-800"><%= p.nom %></td>
+                                    <td class="px-3 py-3 text-gray-600">
+                                        <% if (p.contact_nom) { %>
+                                            <div class="font-medium"><%= p.contact_nom %></div>
+                                        <% } %>
+                                        <% if (p.contact_email) { %>
+                                            <div class="text-xs text-blue-600"><%= p.contact_email %></div>
+                                        <% } %>
+                                        <% if (p.contact_telephone) { %>
+                                            <div class="text-xs text-gray-500"><%= p.contact_telephone %></div>
+                                        <% } %>
+                                        <% if (!p.contact_nom && !p.contact_email && !p.contact_telephone) { %>
+                                            <span class="text-gray-400 italic text-xs">—</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="px-3 py-3 text-gray-600 max-w-xs">
+                                        <% if (p.specialite) { %>
+                                            <span class="text-xs"><%= p.specialite.length > 60 ? p.specialite.substring(0, 60) + '…' : p.specialite %></span>
+                                        <% } else { %>
+                                            <span class="text-gray-400 italic text-xs">—</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="px-3 py-3 text-center">
+                                        <% if (p.actif) { %>
+                                            <span class="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                                <i class="bi bi-circle-fill text-green-500" style="font-size:0.45rem"></i> Actif
+                                            </span>
+                                        <% } else { %>
+                                            <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-500 rounded-full text-xs font-medium">
+                                                <i class="bi bi-circle-fill text-gray-400" style="font-size:0.45rem"></i> Inactif
+                                            </span>
+                                        <% } %>
+                                    </td>
+                                    <td class="px-3 py-3 text-center">
+                                        <div class="flex justify-center gap-1">
+                                            <button
+                                                onclick="openEditPartenaireModal(<%= p.id %>, '<%= (p.nom || '').replace(/'/g, "\\'") %>', '<%= (p.contact_nom || '').replace(/'/g, "\\'") %>', '<%= (p.contact_email || '').replace(/'/g, "\\'") %>', '<%= (p.contact_telephone || '').replace(/'/g, "\\'") %>', '<%= (p.specialite || '').replace(/'/g, "\\'").replace(/\n/g, ' ') %>', '<%= (p.notes || '').replace(/'/g, "\\'").replace(/\n/g, ' ') %>')"
+                                                class="px-2 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-xs transition">
+                                                <i class="bi bi-pencil"></i> Modifier
+                                            </button>
+                                            <form action="/admin/partenaires-handicap/<%= p.id %>/delete" method="POST" onsubmit="return confirm('Supprimer ce partenaire ?')">
+                                                <button type="submit" class="px-2 py-1 bg-red-500 hover:bg-red-600 text-white rounded text-xs transition">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } else { %>
+                <div class="text-center py-12 text-gray-400">
+                    <i class="bi bi-people text-5xl block mb-3"></i>
+                    <p class="font-medium text-gray-500">Aucun partenaire enregistré</p>
+                    <p class="text-sm mt-1">Ajoutez vos partenaires handicap pour suivre votre réseau.</p>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- RIGHT: Journal de veille -->
+        <div class="bg-white rounded-xl shadow p-6">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-xl font-bold text-gray-700 flex items-center gap-2">
+                    <i class="bi bi-journal-text text-purple-600"></i> Journal de veille
+                </h2>
+                <button onclick="openModal('addVeilleModal')"
+                        class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1">
+                    <i class="bi bi-plus-lg"></i> Ajouter une entrée
+                </button>
+            </div>
+
+            <% if (veilles && veilles.length > 0) { %>
+                <div class="space-y-3">
+                    <% veilles.forEach(v => { %>
+                        <div class="border border-gray-100 rounded-lg p-4 hover:bg-gray-50 transition">
+                            <div class="flex justify-between items-start gap-2">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="text-sm font-semibold text-gray-700">
+                                            <i class="bi bi-calendar3"></i>
+                                            <%= new Date(v.date_veille).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) %>
+                                        </span>
+                                        <% if (v.type_veille === 'réglementaire') { %>
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-purple-100 text-purple-700 font-medium">
+                                                <i class="bi bi-shield-check"></i> Réglementaire
+                                            </span>
+                                        <% } else if (v.type_veille === 'pratique') { %>
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700 font-medium">
+                                                <i class="bi bi-gear"></i> Pratique
+                                            </span>
+                                        <% } else if (v.type_veille === 'formation') { %>
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-green-100 text-green-700 font-medium">
+                                                <i class="bi bi-mortarboard"></i> Formation
+                                            </span>
+                                        <% } else { %>
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-600 font-medium">
+                                                <%= v.type_veille %>
+                                            </span>
+                                        <% } %>
+                                        <% if (v.source) { %>
+                                            <span class="text-xs text-gray-400 italic truncate"><i class="bi bi-link-45deg"></i> <%= v.source %></span>
+                                        <% } %>
+                                    </div>
+                                    <% if (v.description) { %>
+                                        <p class="text-sm text-gray-700 mt-1"><%= v.description.length > 150 ? v.description.substring(0, 150) + '…' : v.description %></p>
+                                    <% } %>
+                                    <% if (v.actions_engagees) { %>
+                                        <p class="text-xs text-gray-500 mt-1 italic">
+                                            <i class="bi bi-arrow-right-short"></i>
+                                            <%= v.actions_engagees.length > 100 ? v.actions_engagees.substring(0, 100) + '…' : v.actions_engagees %>
+                                        </p>
+                                    <% } %>
+                                </div>
+                                <form action="/admin/veille-handicap/<%= v.id %>/delete" method="POST" onsubmit="return confirm('Supprimer cette entrée de veille ?')">
+                                    <button type="submit" class="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-600 rounded text-xs transition flex-shrink-0">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% } else { %>
+                <div class="text-center py-12 text-gray-400">
+                    <i class="bi bi-journal text-5xl block mb-3"></i>
+                    <p class="font-medium text-gray-500">Aucune entrée de veille</p>
+                    <p class="text-sm mt-1">Enregistrez vos actions de veille réglementaire et pratique.</p>
+                </div>
+            <% } %>
+        </div>
+
+    </div>
+</div>
+
+<!-- ===================== MODAL: Ajouter un partenaire ===================== -->
+<div id="addPartenaireModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white max-w-lg w-full rounded-xl p-6 shadow-xl relative max-h-screen overflow-y-auto">
+        <button onclick="closeModal('addPartenaireModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <h3 class="text-lg font-bold text-gray-800 mb-5 flex items-center gap-2">
+            <i class="bi bi-person-plus text-blue-600"></i> Ajouter un partenaire
+        </h3>
+        <form action="/admin/partenaires-handicap" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nom de l'organisme <span class="text-red-500">*</span></label>
+                <input type="text" name="nom" required
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                       placeholder="Ex. : AGEFIPH, Cap Emploi, MDPH…">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nom du contact</label>
+                    <input type="text" name="contact_nom"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           placeholder="Prénom Nom">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+                    <input type="tel" name="contact_telephone"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           placeholder="06 00 00 00 00">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email du contact</label>
+                <input type="email" name="contact_email"
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                       placeholder="contact@organisme.fr">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Spécialité / domaine</label>
+                <textarea name="specialite" rows="2"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                          placeholder="Ex. : Accompagnement insertion professionnelle, aménagement de poste…"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                <textarea name="notes" rows="2"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                          placeholder="Informations complémentaires…"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('addPartenaireModal')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition">
+                    <i class="bi bi-check-lg"></i> Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL: Modifier un partenaire ===================== -->
+<div id="editPartenaireModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white max-w-lg w-full rounded-xl p-6 shadow-xl relative max-h-screen overflow-y-auto">
+        <button onclick="closeModal('editPartenaireModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <h3 class="text-lg font-bold text-gray-800 mb-5 flex items-center gap-2">
+            <i class="bi bi-pencil-square text-blue-600"></i> Modifier le partenaire
+        </h3>
+        <form id="editPartenaireForm" action="" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Nom de l'organisme <span class="text-red-500">*</span></label>
+                <input type="text" name="nom" id="editNom" required
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nom du contact</label>
+                    <input type="text" name="contact_nom" id="editContactNom"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+                    <input type="tel" name="contact_telephone" id="editContactTel"
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email du contact</label>
+                <input type="email" name="contact_email" id="editContactEmail"
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Spécialité / domaine</label>
+                <textarea name="specialite" id="editSpecialite" rows="2"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                <textarea name="notes" id="editNotes" rows="2"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('editPartenaireModal')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition">
+                    <i class="bi bi-check-lg"></i> Enregistrer les modifications
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================== MODAL: Ajouter une entrée de veille ===================== -->
+<div id="addVeilleModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white max-w-lg w-full rounded-xl p-6 shadow-xl relative max-h-screen overflow-y-auto">
+        <button onclick="closeModal('addVeilleModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <h3 class="text-lg font-bold text-gray-800 mb-5 flex items-center gap-2">
+            <i class="bi bi-journal-plus text-purple-600"></i> Ajouter une entrée de veille
+        </h3>
+        <form action="/admin/veille-handicap" method="POST" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Date <span class="text-red-500">*</span></label>
+                    <input type="date" name="date_veille" required
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type de veille <span class="text-red-500">*</span></label>
+                    <select name="type_veille" required
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white">
+                        <option value="" disabled selected>Choisir…</option>
+                        <option value="réglementaire">Réglementaire</option>
+                        <option value="pratique">Pratique</option>
+                        <option value="formation">Formation</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Source</label>
+                <input type="text" name="source"
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                       placeholder="Ex. : Journal officiel, Légifrance, AGEFIPH, site web…">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Description <span class="text-red-500">*</span></label>
+                <textarea name="description" rows="3" required
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                          placeholder="Décrivez l'évolution réglementaire, la pratique ou la formation observée…"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Actions engagées</label>
+                <textarea name="actions_engagees" rows="2"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                          placeholder="Ex. : Mise à jour des procédures, contact partenaire, formation planifiée…"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal('addVeilleModal')"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm transition">
+                    Annuler
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium transition">
+                    <i class="bi bi-check-lg"></i> Enregistrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    // Close modal when clicking outside
+    document.querySelectorAll('[id$="Modal"]').forEach(function(modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeModal(modal.id);
+            }
+        });
+    });
+
+    // Close modals on Escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('[id$="Modal"]').forEach(function(modal) {
+                if (!modal.classList.contains('hidden')) {
+                    closeModal(modal.id);
+                }
+            });
+        }
+    });
+
+    function openEditPartenaireModal(id, nom, contactNom, contactEmail, contactTel, specialite, notes) {
+        document.getElementById('editPartenaireForm').action = '/admin/partenaires-handicap/' + id + '/edit';
+        document.getElementById('editNom').value = nom;
+        document.getElementById('editContactNom').value = contactNom;
+        document.getElementById('editContactEmail').value = contactEmail;
+        document.getElementById('editContactTel').value = contactTel;
+        document.getElementById('editSpecialite').value = specialite;
+        document.getElementById('editNotes').value = notes;
+        openModal('editPartenaireModal');
+    }
+</script>
+
+<%- include('../partials/footer') %>

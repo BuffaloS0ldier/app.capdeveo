@@ -3,6 +3,10 @@ const router = express.Router();
 const db = require('../config/db');
 const pool = require('../config/postgres');
 const { isAuthenticated, isStagiaire } = require('../middleware/auth');
+const { logUserAction } = require('../middleware/logger');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
 router.use(isAuthenticated, isStagiaire);
 
@@ -286,8 +290,16 @@ router.get('/support', async (req, res) => {
         const formationIds = inscriptionsResult.rows.map(i => i.formation_id);
 
         if (formationIds.length === 0) {
+            const fmResult0 = await pool.query(`
+                SELECT fm.*, u.nom as uploader_nom, u.prenom as uploader_prenom, u.role as uploader_role_name
+                FROM filemanager_files fm
+                JOIN users u ON u.id = fm.uploader_id
+                WHERE fm.stagiaire_id = $1
+                ORDER BY fm.created_at DESC
+            `, [req.session.user.id]);
             return res.render('stagiaire/support', {
-                supports: []
+                supports: [],
+                fmFiles: fmResult0.rows
             });
         }
 
@@ -309,13 +321,24 @@ router.get('/support', async (req, res) => {
 
         const ressourcesResult = await pool.query(ressourcesQuery, [formationIds]);
 
+        const fmResult = await pool.query(`
+            SELECT fm.*, u.nom as uploader_nom, u.prenom as uploader_prenom, u.role as uploader_role_name
+            FROM filemanager_files fm
+            JOIN users u ON u.id = fm.uploader_id
+            WHERE fm.stagiaire_id = $1
+            ORDER BY fm.created_at DESC
+        `, [req.session.user.id]);
+        const fmFiles = fmResult.rows;
+
         res.render('stagiaire/support', {
-            supports: ressourcesResult.rows || []
+            supports: ressourcesResult.rows || [],
+            fmFiles
         });
     } catch (error) {
         console.error('Erreur supports stagiaire:', error);
         res.render('stagiaire/support', {
-            supports: []
+            supports: [],
+            fmFiles: []
         });
     }
 });
@@ -1137,6 +1160,35 @@ router.post('/auto-positionnement/:inscriptionId', async (req, res) => {
             }
         }
 
+        // Log de l'action
+        try {
+            const inscInfo = await pool.query(
+                `SELECT f.nom as formation_nom, u.prenom || ' ' || u.nom as stagiaire_nom
+                 FROM inscriptions i
+                 JOIN formations f ON i.formation_id = f.id
+                 JOIN users u ON i.stagiaire_id = u.id
+                 WHERE i.id = $1`, [inscriptionId]
+            );
+            const info = inscInfo.rows[0] || {};
+            await db.from('logs').insert({
+                user_id: req.session.user.id,
+                user_role: req.session.user.role,
+                action: complete ? 'Validation test de positionnement' : 'Enregistrement brouillon test de positionnement',
+                details: JSON.stringify({
+                    inscription_id: inscriptionId,
+                    formation: info.formation_nom || '',
+                    stagiaire: info.stagiaire_nom || '',
+                    statut: complete ? 'complet' : 'brouillon',
+                    nb_competences: competences ? competences.length : 0,
+                    timestamp: new Date().toISOString()
+                }),
+                ip_address: req.ip || req.connection.remoteAddress,
+                user_agent: req.get('user-agent') || 'Unknown'
+            });
+        } catch (logErr) {
+            console.error('Erreur log positionnement:', logErr);
+        }
+
         res.json({ success: true });
     } catch (error) {
         console.error('Erreur save auto-positionnement:', error);
@@ -1162,6 +1214,28 @@ router.post('/auto-positionnement/:inscriptionId/valider', async (req, res) => {
 
         if (result.rows.length === 0) {
             return res.status(404).json({ error: 'Auto-positionnement non trouve' });
+        }
+
+        // Log de la validation définitive
+        try {
+            const inscInfo = await pool.query(
+                `SELECT f.nom as formation_nom FROM inscriptions i
+                 JOIN formations f ON i.formation_id = f.id WHERE i.id = $1`, [inscriptionId]
+            );
+            await db.from('logs').insert({
+                user_id: req.session.user.id,
+                user_role: req.session.user.role,
+                action: 'Validation définitive test de positionnement',
+                details: JSON.stringify({
+                    inscription_id: inscriptionId,
+                    formation: inscInfo.rows[0]?.formation_nom || '',
+                    timestamp: new Date().toISOString()
+                }),
+                ip_address: req.ip || req.connection.remoteAddress,
+                user_agent: req.get('user-agent') || 'Unknown'
+            });
+        } catch (logErr) {
+            console.error('Erreur log validation positionnement:', logErr);
         }
 
         res.json({ success: true });
@@ -1351,6 +1425,131 @@ router.post('/entretien/:id/signer', async (req, res) => {
     } catch (error) {
         console.error('Erreur signature entretien stagiaire:', error);
         res.status(500).json({ error: error.message });
+    }
+});
+
+// Règlement intérieur
+router.get('/reglement-interieur', isAuthenticated, async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM reglement_interieur ORDER BY updated_at DESC LIMIT 1');
+        const reglement = result.rows[0] || null;
+        res.render('stagiaire/reglement-interieur', { reglement, error: null });
+    } catch (err) {
+        console.error('Erreur règlement intérieur:', err);
+        res.render('stagiaire/reglement-interieur', { reglement: null, error: 'Erreur serveur' });
+    }
+});
+
+// ============================================================
+// FILEMANAGER - Stagiaire
+// ============================================================
+
+const UUID_REGEX_FMS = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UPLOADS_FM_BASE_S = path.join(__dirname, '../uploads/filemanager');
+
+function validateFmPathS(filePath) {
+    return path.resolve(filePath).startsWith(path.resolve(UPLOADS_FM_BASE_S));
+}
+
+const fmStorageStagiaire = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const stagiaireId = req.session.user.id;
+        if (!UUID_REGEX_FMS.test(stagiaireId)) return cb(new Error('Invalid ID'));
+        const dir = path.join(UPLOADS_FM_BASE_S, stagiaireId);
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+    },
+    filename: function (req, file, cb) {
+        const ts = Date.now();
+        const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        cb(null, ts + '_' + safe);
+    }
+});
+const fmUploadStagiaire = multer({ storage: fmStorageStagiaire, limits: { fileSize: 20 * 1024 * 1024 } });
+
+/**
+ * GET /stagiaire/filemanager
+ */
+router.get('/filemanager', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT fm.*, u.nom AS uploader_nom, u.prenom AS uploader_prenom
+            FROM filemanager_files fm
+            JOIN users u ON u.id = fm.uploader_id
+            WHERE fm.stagiaire_id = $1
+            ORDER BY fm.created_at DESC
+        `, [req.session.user.id]);
+        res.render('stagiaire/filemanager', { files: result.rows });
+    } catch (error) {
+        console.error('Erreur filemanager stagiaire:', error);
+        res.render('stagiaire/filemanager', { files: [], error: error.message });
+    }
+});
+
+/**
+ * POST /stagiaire/filemanager/upload
+ */
+router.post('/filemanager/upload', fmUploadStagiaire.single('fichier'), async (req, res) => {
+    try {
+        if (!req.file) return res.redirect('/stagiaire/support&error=Aucun fichier');
+        if (!validateFmPathS(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+            return res.redirect('/stagiaire/support&error=Chemin invalide');
+        }
+        await pool.query(`
+            INSERT INTO filemanager_files (stagiaire_id, uploader_id, uploader_role, filename, original_name, size_bytes, mime_type)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `, [req.session.user.id, req.session.user.id, 'stagiaire', req.file.filename, req.file.originalname, req.file.size, req.file.mimetype]);
+        res.redirect('/stagiaire/support&success=Fichier envoyé');
+    } catch (error) {
+        console.error('Erreur upload filemanager stagiaire:', error);
+        res.redirect('/stagiaire/support&error=' + encodeURIComponent(error.message));
+    }
+});
+
+/**
+ * DELETE /stagiaire/filemanager/file/:fileId
+ */
+router.delete('/filemanager/file/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX_FMS.test(fileId)) return res.status(400).json({ error: 'ID invalide' });
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).json({ error: 'Fichier introuvable' });
+        const file = result.rows[0];
+        // Seul le stagiaire lui-même peut supprimer ses propres fichiers
+        if (file.stagiaire_id !== req.session.user.id || file.uploader_id !== req.session.user.id) {
+            return res.status(403).json({ error: 'Accès refusé' });
+        }
+        const filePath = path.join(UPLOADS_FM_BASE_S, file.stagiaire_id, file.filename);
+        if (!validateFmPathS(filePath)) return res.status(400).json({ error: 'Chemin invalide' });
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        await pool.query('DELETE FROM filemanager_files WHERE id = $1', [fileId]);
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Erreur suppression filemanager stagiaire:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+/**
+ * GET /stagiaire/filemanager/download/:fileId
+ */
+router.get('/filemanager/download/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX_FMS.test(fileId)) return res.status(400).send('ID invalide');
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).send('Fichier introuvable');
+        const file = result.rows[0];
+        if (file.stagiaire_id !== req.session.user.id) return res.status(403).send('Accès refusé');
+        const filePath = path.join(UPLOADS_FM_BASE_S, file.stagiaire_id, file.filename);
+        if (!validateFmPathS(filePath)) return res.status(400).send('Chemin invalide');
+        if (!fs.existsSync(filePath)) return res.status(404).send('Fichier non trouvé sur le disque');
+        res.download(filePath, file.original_name);
+    } catch (error) {
+        console.error('Erreur téléchargement filemanager stagiaire:', error);
+        res.status(500).send('Erreur serveur');
     }
 });
 

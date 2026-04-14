@@ -92,9 +92,14 @@ router.get('/dashboard', async (req, res) => {
         const inscriptionIds = inscriptions.map(i => i.id);
         let qualiopiMap = {};
         if (inscriptionIds.length > 0) {
-            // Positionnements
+            // Positionnements formateur
             const posResult = await pool.query(
                 'SELECT inscription_id, statut FROM questionnaires_positionnement WHERE inscription_id = ANY($1)',
+                [inscriptionIds]
+            );
+            // Auto-positionnements stagiaires
+            const autoposResult = await pool.query(
+                'SELECT inscription_id, statut FROM auto_positionnement_stagiaires WHERE inscription_id = ANY($1)',
                 [inscriptionIds]
             );
             // Entretiens
@@ -109,9 +114,10 @@ router.get('/dashboard', async (req, res) => {
             );
 
             inscriptionIds.forEach(id => {
-                qualiopiMap[id] = { positionnement: null, entretien: null, satisfaction: false };
+                qualiopiMap[id] = { positionnement: null, auto_positionnement: null, entretien: null, satisfaction: false };
             });
             posResult.rows.forEach(r => { qualiopiMap[r.inscription_id].positionnement = r.statut; });
+            autoposResult.rows.forEach(r => { qualiopiMap[r.inscription_id].auto_positionnement = r.statut; });
             entResult.rows.forEach(r => { qualiopiMap[r.inscription_id].entretien = r.statut; });
             satResult.rows.forEach(r => { qualiopiMap[r.inscription_id].satisfaction = true; });
         }
@@ -555,6 +561,23 @@ router.get('/evaluations/:inscriptionId', async (req, res) => {
 
         const inscription = inscriptionResult.rows[0];
 
+        // Charger les autres stagiaires de la même formation (pour la navigation)
+        const autresInscriptionsResult = await pool.query(`
+            SELECT
+                i.id,
+                i.statut,
+                row_to_json(s.*) as stagiaire,
+                e.statut as eval_statut,
+                (SELECT COUNT(*) FROM evaluations_objectifs eo2
+                 INNER JOIN evaluations ev2 ON eo2.evaluation_id = ev2.id
+                 WHERE ev2.inscription_id = i.id AND eo2.statut = 'acquis') as nb_acquis
+            FROM inscriptions i
+            INNER JOIN users s ON i.stagiaire_id = s.id
+            LEFT JOIN evaluations e ON e.inscription_id = i.id
+            WHERE i.formation_id = $1 AND i.formateur_id = $2
+            ORDER BY s.nom ASC, s.prenom ASC
+        `, [inscription.formation_id, req.session.user.id]);
+
         // Charger les objectifs pedagogiques
         const objectifsResult = await pool.query(
             'SELECT * FROM objectifs_pedagogiques WHERE formation_id = $1 AND is_active = true ORDER BY ordre ASC',
@@ -581,6 +604,7 @@ router.get('/evaluations/:inscriptionId', async (req, res) => {
 
         res.render('formateur/evaluations', {
             inscription,
+            autresInscriptions: autresInscriptionsResult.rows || [],
             objectifs: objectifsResult.rows || [],
             evaluations: evaluationsMap,
             evaluation,
@@ -1137,9 +1161,48 @@ router.get('/supports', async (req, res) => {
         const ressourcesResult = await pool.query(ressourcesQuery, [req.session.user.id]);
         const ressources = ressourcesResult.rows;
 
+        const formateurId = req.session.user.id;
+        // Stagiaires assignés via inscriptions
+        const fmResult = await pool.query(`
+            SELECT DISTINCT u.id, u.nom, u.prenom,
+                   COUNT(f.id) as nb_fichiers
+            FROM inscriptions i
+            JOIN users u ON u.id = i.stagiaire_id
+            LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+            WHERE i.formateur_id = $1 AND u.is_active = true
+            GROUP BY u.id ORDER BY u.nom, u.prenom
+        `, [formateurId]);
+        const fmStagiaires = fmResult.rows;
+
+        let fmFiles = [];
+        let fmSelectedStagiaire = null;
+        const fmStagiaireId = req.query.stagiaire_id;
+        if (fmStagiaireId && /^[0-9a-f-]{36}$/.test(fmStagiaireId)) {
+            // Vérifier accès
+            const access = await pool.query(
+                'SELECT 1 FROM inscriptions WHERE formateur_id = $1 AND stagiaire_id = $2 LIMIT 1',
+                [formateurId, fmStagiaireId]
+            );
+            if (access.rows.length > 0) {
+                const filesResult = await pool.query(`
+                    SELECT fm.*, u.nom as uploader_nom, u.prenom as uploader_prenom
+                    FROM filemanager_files fm
+                    JOIN users u ON u.id = fm.uploader_id
+                    WHERE fm.stagiaire_id = $1
+                    ORDER BY fm.created_at DESC
+                `, [fmStagiaireId]);
+                fmFiles = filesResult.rows;
+                const stagResult = await pool.query('SELECT id, nom, prenom FROM users WHERE id = $1', [fmStagiaireId]);
+                fmSelectedStagiaire = stagResult.rows[0] || null;
+            }
+        }
+
         res.render('formateur/supports', {
             formations,
             ressources,
+            fmStagiaires,
+            fmFiles,
+            fmSelectedStagiaire,
             success: req.query.success,
             error: req.query.error
         });
@@ -1148,6 +1211,9 @@ router.get('/supports', async (req, res) => {
         res.render('formateur/supports', {
             formations: [],
             ressources: [],
+            fmStagiaires: [],
+            fmFiles: [],
+            fmSelectedStagiaire: null,
             success: req.query.success,
             error: req.query.error
         });
@@ -2181,12 +2247,41 @@ router.get('/positionnement/:inscriptionId', async (req, res) => {
             [inscription.formation.id]
         );
 
+        // Récupérer l'auto-positionnement du stagiaire (lecture seule)
+        const autoposResult = await pool.query(
+            'SELECT * FROM auto_positionnement_stagiaires WHERE inscription_id = $1',
+            [inscriptionId]
+        );
+        const autoPositionnement = autoposResult.rows[0] || null;
+
+        let autoCompetences = [];
+        let autoPrerequisReponses = [];
+
+        if (autoPositionnement) {
+            const autoCompResult = await pool.query(
+                'SELECT apc.*, op.titre as objectif_titre FROM auto_positionnement_competences apc LEFT JOIN objectifs_pedagogiques op ON apc.objectif_id = op.id WHERE apc.auto_positionnement_id = $1 ORDER BY apc.ordre ASC',
+                [autoPositionnement.id]
+            );
+            autoCompetences = autoCompResult.rows;
+
+            const autoPrereqResult = await pool.query(
+                `SELECT ppr.*, fp.question FROM positionnement_prerequis_reponses ppr
+                 INNER JOIN formations_prerequis fp ON ppr.prerequis_id = fp.id
+                 WHERE ppr.auto_positionnement_id = $1`,
+                [autoPositionnement.id]
+            );
+            autoPrerequisReponses = autoPrereqResult.rows;
+        }
+
         res.render('formateur/positionnement', {
             inscription,
             questionnaire,
             prerequis,
             competences,
             objectifs: objectifsResult.rows || [],
+            autoPositionnement,
+            autoCompetences,
+            autoPrerequisReponses,
             success: req.query.success,
             error: req.query.error
         });
@@ -2201,83 +2296,49 @@ router.get('/positionnement/:inscriptionId', async (req, res) => {
 
 /**
  * POST /formateur/positionnement
- * Sauvegarder le questionnaire de positionnement (AJAX JSON)
+ * Le formateur valide le positionnement du stagiaire + ajoute un commentaire optionnel
  */
 router.post('/positionnement', async (req, res) => {
     try {
-        const {
-            inscription_id,
-            prerequis,
-            competences,
-            besoin_amenagement,
-            detail_amenagement
-        } = req.body;
+        const { inscription_id, commentaire_formateur, valider } = req.body;
 
         // Vérifier que l'inscription appartient au formateur
         const checkQuery = await pool.query(
             'SELECT * FROM inscriptions WHERE id = $1 AND formateur_id = $2',
             [inscription_id, req.session.user.id]
         );
-
         if (checkQuery.rows.length === 0) {
             return res.status(403).json({ error: 'Accès refusé' });
         }
-
         const inscription = checkQuery.rows[0];
 
-        // Vérifier si un questionnaire existe déjà
+        const statut = valider ? 'complete' : 'en_cours';
+        const completedAt = valider ? new Date().toISOString() : null;
+
+        // UPSERT questionnaire (commentaire + statut seulement)
         const existingResult = await pool.query(
-            'SELECT * FROM questionnaires_positionnement WHERE inscription_id = $1',
+            'SELECT id FROM questionnaires_positionnement WHERE inscription_id = $1',
             [inscription_id]
         );
 
         let questionnaireId;
-
         if (existingResult.rows.length > 0) {
             questionnaireId = existingResult.rows[0].id;
-            // Mettre à jour
             await pool.query(
                 `UPDATE questionnaires_positionnement
-                 SET besoin_amenagement = $1, detail_amenagement = $2, updated_at = NOW()
-                 WHERE id = $3`,
-                [besoin_amenagement || false, detail_amenagement || null, questionnaireId]
+                 SET commentaire_formateur = $1, statut = $2, completed_at = $3, updated_at = NOW()
+                 WHERE id = $4`,
+                [commentaire_formateur || null, statut, completedAt, questionnaireId]
             );
-
-            // Supprimer les anciennes données pour réécrire
-            await pool.query('DELETE FROM positionnement_prerequis WHERE questionnaire_id = $1', [questionnaireId]);
-            await pool.query('DELETE FROM positionnement_competences WHERE questionnaire_id = $1', [questionnaireId]);
         } else {
-            // Créer
             const insertResult = await pool.query(
-                `INSERT INTO questionnaires_positionnement (inscription_id, stagiaire_id, formateur_id, besoin_amenagement, detail_amenagement)
-                 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-                [inscription_id, inscription.stagiaire_id, req.session.user.id, besoin_amenagement || false, detail_amenagement || null]
+                `INSERT INTO questionnaires_positionnement
+                 (inscription_id, stagiaire_id, formateur_id, commentaire_formateur, statut, completed_at)
+                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+                [inscription_id, inscription.stagiaire_id, req.session.user.id,
+                 commentaire_formateur || null, statut, completedAt]
             );
             questionnaireId = insertResult.rows[0].id;
-        }
-
-        // Insérer les prérequis
-        if (prerequis && Array.isArray(prerequis)) {
-            for (let i = 0; i < prerequis.length; i++) {
-                const p = prerequis[i];
-                await pool.query(
-                    `INSERT INTO positionnement_prerequis (questionnaire_id, question, reponse, commentaire, ordre)
-                     VALUES ($1, $2, $3, $4, $5)`,
-                    [questionnaireId, p.question, p.reponse, p.commentaire || null, i]
-                );
-            }
-        }
-
-        // Insérer les compétences
-        if (competences && Array.isArray(competences)) {
-            for (let i = 0; i < competences.length; i++) {
-                const c = competences[i];
-                await pool.query(
-                    `INSERT INTO positionnement_competences (questionnaire_id, objectif_id, competence_titre, niveau, commentaire, ordre)
-                     VALUES ($1, $2, $3, $4, $5, $6)`,
-                    [questionnaireId, c.objectif_id || null, c.competence_titre, c.niveau, c.commentaire || null, i]
-                );
-            }
         }
 
         res.json({ success: true, questionnaire_id: questionnaireId });
@@ -2627,6 +2688,179 @@ router.post('/satisfaction', async (req, res) => {
     } catch (error) {
         console.error('Erreur sauvegarde satisfaction:', error);
         res.status(500).json({ error: error.message });
+    }
+});
+
+// ============================================================
+// FILEMANAGER - Formateur
+// ============================================================
+
+const UUID_REGEX_FM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UPLOADS_FM_BASE_F = path.join(__dirname, '../uploads/filemanager');
+
+function validateFmPathF(filePath) {
+    return path.resolve(filePath).startsWith(path.resolve(UPLOADS_FM_BASE_F));
+}
+
+const fmStorageFormateur = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const stagiaireId = req.params.stagiaireId;
+        if (!UUID_REGEX_FM.test(stagiaireId)) return cb(new Error('Invalid stagiaire ID'));
+        const dir = path.join(UPLOADS_FM_BASE_F, stagiaireId);
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+    },
+    filename: function (req, file, cb) {
+        const ts = Date.now();
+        const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        cb(null, ts + '_' + safe);
+    }
+});
+const fmUploadFormateur = multer({ storage: fmStorageFormateur, limits: { fileSize: 20 * 1024 * 1024 } });
+
+async function checkFormateurStagiaireAccess(formateurId, stagiaireId, pool) {
+    const result = await pool.query(
+        'SELECT id FROM inscriptions WHERE formateur_id = $1 AND stagiaire_id = $2 LIMIT 1',
+        [formateurId, stagiaireId]
+    );
+    return result.rows.length > 0;
+}
+
+/**
+ * GET /formateur/filemanager
+ */
+router.get('/filemanager', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT DISTINCT u.id, u.nom, u.prenom, u.email,
+                   COUNT(f.id)::int AS file_count
+            FROM inscriptions i
+            JOIN users u ON u.id = i.stagiaire_id
+            LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+            WHERE i.formateur_id = $1
+            GROUP BY u.id, u.nom, u.prenom, u.email
+            ORDER BY u.nom, u.prenom
+        `, [req.session.user.id]);
+        res.render('formateur/filemanager', { stagiaires: result.rows, selectedStagiaire: null, files: [] });
+    } catch (error) {
+        console.error('Erreur filemanager formateur:', error);
+        res.render('formateur/filemanager', { stagiaires: [], selectedStagiaire: null, files: [], error: error.message });
+    }
+});
+
+/**
+ * DELETE /formateur/filemanager/file/:fileId
+ * (déclaré avant /:stagiaireId pour éviter les conflits de routes)
+ */
+router.delete('/filemanager/file/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX_FM.test(fileId)) return res.status(400).json({ error: 'ID invalide' });
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).json({ error: 'Fichier introuvable' });
+        const file = result.rows[0];
+        // Vérifier que le formateur a accès à ce stagiaire
+        const hasAccess = await checkFormateurStagiaireAccess(req.session.user.id, file.stagiaire_id, pool);
+        if (!hasAccess) return res.status(403).json({ error: 'Accès refusé' });
+        const filePath = path.join(UPLOADS_FM_BASE_F, file.stagiaire_id, file.filename);
+        if (!validateFmPathF(filePath)) return res.status(400).json({ error: 'Chemin invalide' });
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        await pool.query('DELETE FROM filemanager_files WHERE id = $1', [fileId]);
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Erreur suppression filemanager formateur:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+/**
+ * GET /formateur/filemanager/download/:fileId
+ * (déclaré avant /:stagiaireId pour éviter les conflits de routes)
+ */
+router.get('/filemanager/download/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX_FM.test(fileId)) return res.status(400).send('ID invalide');
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).send('Fichier introuvable');
+        const file = result.rows[0];
+        const hasAccess = await checkFormateurStagiaireAccess(req.session.user.id, file.stagiaire_id, pool);
+        if (!hasAccess) return res.status(403).send('Accès refusé');
+        const filePath = path.join(UPLOADS_FM_BASE_F, file.stagiaire_id, file.filename);
+        if (!validateFmPathF(filePath)) return res.status(400).send('Chemin invalide');
+        if (!fs.existsSync(filePath)) return res.status(404).send('Fichier non trouvé sur le disque');
+        res.download(filePath, file.original_name);
+    } catch (error) {
+        console.error('Erreur téléchargement filemanager formateur:', error);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+/**
+ * GET /formateur/filemanager/:stagiaireId
+ */
+router.get('/filemanager/:stagiaireId', async (req, res) => {
+    const { stagiaireId } = req.params;
+    if (!UUID_REGEX_FM.test(stagiaireId)) return res.redirect('/formateur/filemanager');
+    try {
+        const hasAccess = await checkFormateurStagiaireAccess(req.session.user.id, stagiaireId, pool);
+        if (!hasAccess) return res.redirect('/formateur/filemanager');
+        const [stagiaireRes, stagiairesRes, filesRes] = await Promise.all([
+            pool.query('SELECT id, nom, prenom, email FROM users WHERE id = $1', [stagiaireId]),
+            pool.query(`
+                SELECT DISTINCT u.id, u.nom, u.prenom, u.email,
+                       COUNT(f.id)::int AS file_count
+                FROM inscriptions i
+                JOIN users u ON u.id = i.stagiaire_id
+                LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+                WHERE i.formateur_id = $1
+                GROUP BY u.id, u.nom, u.prenom, u.email
+                ORDER BY u.nom, u.prenom
+            `, [req.session.user.id]),
+            pool.query(`
+                SELECT fm.*, u.nom AS uploader_nom, u.prenom AS uploader_prenom
+                FROM filemanager_files fm
+                JOIN users u ON u.id = fm.uploader_id
+                WHERE fm.stagiaire_id = $1
+                ORDER BY fm.created_at DESC
+            `, [stagiaireId])
+        ]);
+        res.render('formateur/filemanager', {
+            stagiaires: stagiairesRes.rows,
+            selectedStagiaire: stagiaireRes.rows[0] || null,
+            files: filesRes.rows
+        });
+    } catch (error) {
+        console.error('Erreur filemanager formateur stagiaire:', error);
+        res.redirect('/formateur/filemanager');
+    }
+});
+
+/**
+ * POST /formateur/filemanager/:stagiaireId/upload
+ */
+router.post('/filemanager/:stagiaireId/upload', fmUploadFormateur.single('fichier'), async (req, res) => {
+    const { stagiaireId } = req.params;
+    if (!UUID_REGEX_FM.test(stagiaireId)) return res.redirect('/formateur/supports?tab=fichiers');
+    try {
+        const hasAccess = await checkFormateurStagiaireAccess(req.session.user.id, stagiaireId, pool);
+        if (!hasAccess) {
+            if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.redirect('/formateur/supports?tab=fichiers');
+        }
+        if (!req.file) return res.redirect('/formateur/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&error=Aucun fichier');
+        if (!validateFmPathF(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+            return res.redirect('/formateur/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&error=Chemin invalide');
+        }
+        await pool.query(`
+            INSERT INTO filemanager_files (stagiaire_id, uploader_id, uploader_role, filename, original_name, size_bytes, mime_type)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `, [stagiaireId, req.session.user.id, 'formateur', req.file.filename, req.file.originalname, req.file.size, req.file.mimetype]);
+        res.redirect('/formateur/supports?stagiaire_id=' + stagiaireId + '&success=Fichier envoyé');
+    } catch (error) {
+        console.error('Erreur upload filemanager formateur:', error);
+        res.redirect('/formateur/supports?stagiaire_id=' + stagiaireId + '&error=' + encodeURIComponent(error.message));
     }
 });
 

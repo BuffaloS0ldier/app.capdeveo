@@ -370,6 +370,24 @@ router.post('/stagiaires/:stagiaireId/diplome-modele/delete', async (req, res) =
  * POST /admin/inscriptions/:inscriptionId/nombre-jours
  * Mettre à jour le nombre de jours d'une inscription
  */
+router.post('/inscriptions/:inscriptionId/statut', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { statut } = req.body;
+        if (!['en_cours', 'terminee'].includes(statut)) {
+            return res.redirect('/admin/stagiaires?error=Statut invalide');
+        }
+        await pool.query(
+            'UPDATE inscriptions SET statut=$1, updated_at=NOW() WHERE id=$2',
+            [statut, req.params.inscriptionId]
+        );
+        const msg = statut === 'terminee' ? 'Formation marquée comme terminée' : 'Formation remise en cours';
+        res.redirect('/admin/stagiaires?success=' + encodeURIComponent(msg));
+    } catch (error) {
+        console.error('Erreur changement statut inscription:', error);
+        res.redirect('/admin/stagiaires?error=' + encodeURIComponent(error.message));
+    }
+});
+
 router.post('/inscriptions/:inscriptionId/nombre-jours', async (req, res) => {
     try {
         const { inscriptionId } = req.params;
@@ -970,9 +988,40 @@ router.get('/supports', async (req, res) => {
         const formationsResult = await pool.query('SELECT * FROM formations ORDER BY nom');
         const formations = formationsResult.rows;
 
+        // Récupérer les stagiaires avec compteur fichiers pour le filemanager
+        const fmResult = await pool.query(`
+            SELECT u.id, u.nom, u.prenom,
+                   COUNT(f.id) as nb_fichiers
+            FROM users u
+            LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+            WHERE u.role = 'stagiaire' AND u.is_active = true
+            GROUP BY u.id ORDER BY u.nom, u.prenom
+        `);
+        const fmStagiaires = fmResult.rows;
+
+        // Si ?stagiaire_id= dans query, charger ses fichiers
+        let fmFiles = [];
+        let fmSelectedStagiaire = null;
+        const fmStagiaireId = req.query.stagiaire_id;
+        if (fmStagiaireId && /^[0-9a-f-]{36}$/.test(fmStagiaireId)) {
+            const filesResult = await pool.query(`
+                SELECT fm.*, u.nom as uploader_nom, u.prenom as uploader_prenom
+                FROM filemanager_files fm
+                JOIN users u ON u.id = fm.uploader_id
+                WHERE fm.stagiaire_id = $1
+                ORDER BY fm.created_at DESC
+            `, [fmStagiaireId]);
+            fmFiles = filesResult.rows;
+            const stagResult = await pool.query('SELECT id, nom, prenom FROM users WHERE id = $1', [fmStagiaireId]);
+            fmSelectedStagiaire = stagResult.rows[0] || null;
+        }
+
         res.render('admin/supports', {
             supports: supports || [],
             formations: formations || [],
+            fmStagiaires,
+            fmFiles,
+            fmSelectedStagiaire,
             success: req.query.success,
             error: req.query.error
         });
@@ -981,6 +1030,9 @@ router.get('/supports', async (req, res) => {
         res.render('admin/supports', {
             supports: [],
             formations: [],
+            fmStagiaires: [],
+            fmFiles: [],
+            fmSelectedStagiaire: null,
             error: 'Erreur lors du chargement des supports'
         });
     }
@@ -1592,24 +1644,34 @@ router.post('/diplomes/:inscriptionId/create', async (req, res) => {
 
         if (error) throw error;
 
-        // Envoyer un email au stagiaire
-        try {
-            const { data: stagiaire } = await db
-                .from('users')
-                .select('email, prenom, nom')
-                .eq('id', inscription.stagiaire_id)
-                .single();
+        // Récupérer le diplôme créé pour avoir son id
+        const diplomeResult = await pool.query(
+            'SELECT id FROM diplomes WHERE inscription_id = $1',
+            [inscriptionId]
+        );
+        const diplomeId = diplomeResult.rows[0]?.id;
 
-            const { data: formation } = await db
-                .from('formations')
-                .select('nom')
-                .eq('id', inscription.formation_id)
-                .single();
-
-            // Note: vous devrez ajouter cette fonction dans emailService.js
-            // await emailService.sendDiplomeEmail(stagiaire.email, stagiaire.prenom, formation.nom, numeroDiplome);
-        } catch (emailError) {
-            console.error('Erreur envoi email diplôme:', emailError);
+        // Envoyer automatiquement l'email si demandé ou si option "créer et envoyer"
+        const sendEmail = req.body.send_email === 'true';
+        if (sendEmail && diplomeId) {
+            try {
+                const emailResult2 = await pool.query(
+                    `SELECT d.numero_diplome, u.email, u.prenom, u.nom, f.nom AS formation_nom
+                     FROM diplomes d
+                     JOIN users u ON u.id = d.stagiaire_id
+                     JOIN formations f ON f.id = d.formation_id
+                     WHERE d.id = $1`,
+                    [diplomeId]
+                );
+                if (emailResult2.rows.length > 0) {
+                    const d = emailResult2.rows[0];
+                    await emailService.sendDiplomeEmail(d.email, d.prenom, d.nom, d.formation_nom, d.numero_diplome);
+                }
+            } catch (emailError) {
+                console.error('Erreur envoi email diplôme:', emailError);
+                return res.redirect('/admin/diplomes?success=' + encodeURIComponent('Diplôme créé mais erreur email: ' + emailError.message));
+            }
+            return res.redirect('/admin/diplomes?success=' + encodeURIComponent('Diplôme créé et envoyé par email'));
         }
 
         res.redirect('/admin/diplomes?success=Diplôme créé avec succès');
@@ -1807,62 +1869,92 @@ router.post('/diplomes-modeles/:id/delete', async (req, res) => {
 });
 
 /**
+ * Helper: construire la requête logs avec filtres
+ */
+function buildLogsQuery(filters) {
+    const { dateDebut, dateFin, role, userId, typeAction } = filters;
+    let query = `
+        SELECT l.*, u.prenom, u.nom, u.email
+        FROM logs l
+        JOIN users u ON l.user_id = u.id
+        WHERE 1=1
+    `;
+    const params = [];
+    let paramIndex = 1;
+
+    if (dateDebut && dateDebut !== 'undefined' && dateDebut.trim() !== '') {
+        query += ` AND l.created_at >= $${paramIndex}`;
+        params.push(dateDebut + ' 00:00:00');
+        paramIndex++;
+    }
+    if (dateFin && dateFin !== 'undefined' && dateFin.trim() !== '') {
+        query += ` AND l.created_at <= $${paramIndex}`;
+        params.push(dateFin + ' 23:59:59');
+        paramIndex++;
+    }
+    if (role && role !== 'tous' && role !== 'undefined') {
+        query += ` AND l.user_role = $${paramIndex}`;
+        params.push(role);
+        paramIndex++;
+    }
+    if (userId && userId !== 'undefined' && userId.trim() !== '') {
+        query += ` AND l.user_id = $${paramIndex}`;
+        params.push(userId);
+        paramIndex++;
+    }
+    if (typeAction && typeAction.trim() !== '') {
+        const typeKeywords = {
+            connexion: ['connexion', 'déconnexion', 'login', 'logout'],
+            signature: ['signature', 'émargement', 'présence'],
+            satisfaction: ['satisfaction'],
+            questionnaire: ['positionnement', 'questionnaire', 'auto-évaluation'],
+            diplome: ['diplôme', 'diplome'],
+            formation: ['formation', 'programme'],
+            stagiaire_action: ['stagiaire', 'inscription'],
+            fichier: ['fichier', 'upload', 'téléchargement', 'download', 'support'],
+            evaluation: ['évaluation', 'evaluation', 'note'],
+            presence: ['présence', 'absence', 'présence']
+        };
+        const keywords = typeKeywords[typeAction] || [typeAction];
+        const conditions = keywords.map(() => {
+            const cond = `LOWER(l.action) LIKE $${paramIndex}`;
+            params.push(`%${keywords[params.length - paramIndex + 1] || typeAction}%`);
+            paramIndex++;
+            return cond;
+        });
+        // Rebuilder les conditions avec bons paramètres
+        params.splice(params.length - keywords.length);
+        paramIndex -= keywords.length;
+        const orConditions = keywords.map(kw => {
+            params.push(`%${kw}%`);
+            return `LOWER(l.action) LIKE $${paramIndex++}`;
+        });
+        query += ` AND (${orConditions.join(' OR ')})`;
+    }
+
+    query += ' ORDER BY l.created_at DESC LIMIT 2000';
+    return { query, params };
+}
+
+/**
  * GET /admin/logs
  * Afficher les logs d'activité
  */
 router.get('/logs', async (req, res) => {
     try {
-        const { dateDebut, dateFin, role, userId } = req.query;
-
-        // Construire la requête SQL avec filtres
-        let query = `
-            SELECT l.*, u.prenom, u.nom, u.email
-            FROM logs l
-            JOIN users u ON l.user_id = u.id
-            WHERE 1=1
-        `;
-        const params = [];
-        let paramIndex = 1;
-
-        if (dateDebut && dateDebut !== 'undefined' && dateDebut.trim() !== '') {
-            query += ` AND l.created_at >= $${paramIndex}`;
-            params.push(dateDebut + ' 00:00:00');
-            paramIndex++;
-        }
-
-        if (dateFin && dateFin !== 'undefined' && dateFin.trim() !== '') {
-            query += ` AND l.created_at <= $${paramIndex}`;
-            params.push(dateFin + ' 23:59:59');
-            paramIndex++;
-        }
-
-        if (role && role !== 'tous' && role !== 'undefined') {
-            query += ` AND l.user_role = $${paramIndex}`;
-            params.push(role);
-            paramIndex++;
-        }
-
-        if (userId && userId !== 'undefined' && userId.trim() !== '') {
-            query += ` AND l.user_id = $${paramIndex}`;
-            params.push(userId);
-            paramIndex++;
-        }
-
-        query += ' ORDER BY l.created_at DESC LIMIT 1000';
-
+        const filters = req.query;
+        const { query, params } = buildLogsQuery(filters);
         const { rows: logs } = await pool.query(query, params);
 
-        // Récupérer la liste des utilisateurs pour le filtre
-        const { data: users } = await db
-            .from('users')
-            .select('id, prenom, nom, role')
-            .in('role', ['formateur', 'stagiaire'])
-            .order('prenom', { ascending: true });
+        // Tous les utilisateurs (admin inclus) pour le filtre
+        const { rows: users } = await pool.query(
+            `SELECT id, prenom, nom, role FROM users ORDER BY prenom ASC`
+        );
 
         res.render('admin/logs', {
             logs,
             users: users || [],
-            filters: { dateDebut, dateFin, role, userId }
+            filters
         });
     } catch (error) {
         console.error('Erreur récupération logs:', error);
@@ -1876,50 +1968,70 @@ router.get('/logs', async (req, res) => {
 });
 
 /**
+ * GET /admin/logs/export-csv
+ * Exporter les logs en CSV (compatible Google Sheets)
+ */
+router.get('/logs/export-csv', async (req, res) => {
+    try {
+        const filters = req.query;
+        const { query, params } = buildLogsQuery(filters);
+        const { rows: logs } = await pool.query(query, params);
+
+        // Générer CSV séparé par tabulations (fonctionne dans toutes les locales Google Sheets)
+        const BOM = '\uFEFF';
+        const SEP = '\t';
+
+        const escapeCell = v => {
+            if (v === null || v === undefined) return '';
+            // Remplacer les tabulations et sauts de ligne dans les valeurs
+            return String(v).replace(/\t/g, ' ').replace(/\n/g, ' ').replace(/\r/g, '');
+        };
+
+        const headers = ['Date', 'Heure', 'Utilisateur', 'Email', 'Rôle', 'Action', 'IP', 'Détails'];
+
+        const rows = logs.map(log => {
+            const date = new Date(log.created_at);
+            let details = '';
+            try {
+                const d = JSON.parse(log.details);
+                if (d.file) details = `Fichier: ${d.file.name}`;
+                else if (d.titre_support) details = `Support: ${d.titre_support}`;
+                else if (d.message) details = String(d.message).substring(0, 150);
+                else if (d.path) details = `${d.method || ''} ${d.path}`;
+            } catch (e) {}
+
+            return [
+                escapeCell(date.toLocaleDateString('fr-FR')),
+                escapeCell(date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })),
+                escapeCell(`${log.prenom} ${log.nom}`),
+                escapeCell(log.email),
+                escapeCell(log.user_role),
+                escapeCell(log.action),
+                escapeCell(log.ip_address || ''),
+                escapeCell(details)
+            ].join(SEP);
+        });
+
+        const csv = BOM + headers.join(SEP) + '\n' + rows.join('\n');
+
+        const dateStr = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'text/tab-separated-values; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="logs-capdeveo-${dateStr}.tsv"`);
+        res.send(csv);
+    } catch (error) {
+        console.error('Erreur export CSV logs:', error);
+        res.redirect('/admin/logs?error=' + encodeURIComponent('Erreur lors de l\'export CSV'));
+    }
+});
+
+/**
  * GET /admin/logs/download
  * Télécharger les logs en PDF
  */
 router.get('/logs/download', async (req, res) => {
     try {
-        const { dateDebut, dateFin, role, userId } = req.query;
-
-        // Construire la requête SQL avec les mêmes filtres
-        let query = `
-            SELECT l.*, u.prenom, u.nom, u.email
-            FROM logs l
-            JOIN users u ON l.user_id = u.id
-            WHERE 1=1
-        `;
-        const params = [];
-        let paramIndex = 1;
-
-        if (dateDebut && dateDebut !== 'undefined' && dateDebut.trim() !== '') {
-            query += ` AND l.created_at >= $${paramIndex}`;
-            params.push(dateDebut + ' 00:00:00');
-            paramIndex++;
-        }
-
-        if (dateFin && dateFin !== 'undefined' && dateFin.trim() !== '') {
-            query += ` AND l.created_at <= $${paramIndex}`;
-            params.push(dateFin + ' 23:59:59');
-            paramIndex++;
-        }
-
-        if (role && role !== 'tous' && role !== 'undefined') {
-            query += ` AND l.user_role = $${paramIndex}`;
-            params.push(role);
-            paramIndex++;
-        }
-
-        if (userId && userId !== 'undefined' && userId.trim() !== '') {
-            query += ` AND l.user_id = $${paramIndex}`;
-            params.push(userId);
-            paramIndex++;
-        }
-
-        query += ' ORDER BY l.created_at DESC LIMIT 5000';
-
-        const { rows: logs } = await pool.query(query, params);
+        const { query, params } = buildLogsQuery(req.query);
+        const { rows: logs } = await pool.query(query.replace('LIMIT 2000', 'LIMIT 5000'), params);
 
         // Générer le PDF
         const PDFDocument = require('pdfkit');
@@ -2046,7 +2158,7 @@ router.get('/presence', async (req, res) => {
         const dateFilter = req.query.date || new Date().toISOString().split('T')[0];
         const formationFilter = req.query.formation || '';
 
-        // Récupérer toutes les inscriptions en cours
+        // Récupérer toutes les inscriptions en cours ET terminées
         let inscriptionsQuery = `
             SELECT
                 i.*,
@@ -2057,7 +2169,7 @@ router.get('/presence', async (req, res) => {
             INNER JOIN formations f ON i.formation_id = f.id
             INNER JOIN users s ON i.stagiaire_id = s.id
             INNER JOIN users u ON i.formateur_id = u.id
-            WHERE i.statut = 'en_cours'
+            WHERE i.statut IN ('en_cours', 'terminee')
         `;
         const params = [];
         let paramIdx = 1;
@@ -2090,6 +2202,28 @@ router.get('/presence', async (req, res) => {
             signaturesMap[sig.inscription_id][sig.user_id][sig.type_signature] = sig;
         });
 
+        // Historique complet des signatures par inscription
+        const allInscriptionIds = inscriptions.map(i => i.id);
+        const historyMap = {};
+        if (allInscriptionIds.length > 0) {
+            const histQuery = `
+                SELECT sp.inscription_id, sp.user_id, sp.user_role, sp.date_presence,
+                       sp.type_signature, sp.signature_data, sp.heure_signature,
+                       u.prenom as user_prenom, u.nom as user_nom
+                FROM signatures_presence sp
+                INNER JOIN users u ON sp.user_id = u.id
+                WHERE sp.inscription_id = ANY($1)
+                ORDER BY sp.date_presence ASC, sp.user_role DESC
+            `;
+            const histResult = await pool.query(histQuery, [allInscriptionIds]);
+            histResult.rows.forEach(sig => {
+                if (!historyMap[sig.inscription_id]) historyMap[sig.inscription_id] = {};
+                const d = typeof sig.date_presence === 'string' ? sig.date_presence.split('T')[0] : new Date(sig.date_presence).toISOString().split('T')[0];
+                if (!historyMap[sig.inscription_id][d]) historyMap[sig.inscription_id][d] = {};
+                historyMap[sig.inscription_id][d][sig.user_role] = sig;
+            });
+        }
+
         // Grouper par formation
         const formationsMap = {};
         inscriptions.forEach(insc => {
@@ -2110,6 +2244,8 @@ router.get('/presence', async (req, res) => {
         let totalSignatures = 0;
         let totalFormateurSigned = 0;
         let totalFormations = formations.length;
+        let totalNombreJoursGlobal = 0;
+        let totalJoursStagiairesGlobal = 0;
 
         formations.forEach(group => {
             totalStagiaires += group.inscriptions.length;
@@ -2118,20 +2254,32 @@ router.get('/presence', async (req, res) => {
             const fSigs = signaturesMap[refId] && signaturesMap[refId][formateurId];
             if (fSigs && fSigs.journee) totalFormateurSigned++;
 
+            // Formateur historiquement complet ?
+            const fmtHist = historyMap[refId] || {};
+            const fmtHistDates = Object.keys(fmtHist).filter(d => fmtHist[d].formateur);
+            const nombreJours = group.inscriptions[0].nombre_jours || 0;
+            if (!fSigs?.journee && fmtHistDates.length >= nombreJours && nombreJours > 0) totalFormateurSigned++;
+
             group.inscriptions.forEach(insc => {
                 const sSigs = signaturesMap[insc.id] && signaturesMap[insc.id][insc.stagiaire.id];
                 if (sSigs && sSigs.journee) totalSignatures++;
+                // Taux historique
+                totalNombreJoursGlobal += insc.nombre_jours || 0;
+                const inscHist = historyMap[insc.id] || {};
+                const signedDays = Object.values(inscHist).filter(d => d.stagiaire).length;
+                totalJoursStagiairesGlobal += signedDays;
             });
         });
 
-        // Liste des formations pour le filtre
+        // Liste des formations pour le filtre (en_cours + terminee)
         const formationsListResult = await pool.query(
-            "SELECT DISTINCT f.id, f.nom FROM formations f INNER JOIN inscriptions i ON f.id = i.formation_id WHERE i.statut = 'en_cours' ORDER BY f.nom"
+            "SELECT DISTINCT f.id, f.nom FROM formations f INNER JOIN inscriptions i ON f.id = i.formation_id WHERE i.statut IN ('en_cours','terminee') ORDER BY f.nom"
         );
 
         res.render('admin/presence', {
             formations,
             signaturesMap,
+            historyMap,
             dateFilter,
             formationFilter,
             formationsList: formationsListResult.rows || [],
@@ -2139,7 +2287,9 @@ router.get('/presence', async (req, res) => {
                 totalStagiaires,
                 totalSignatures,
                 totalFormateurSigned,
-                totalFormations
+                totalFormations,
+                totalNombreJoursGlobal,
+                totalJoursStagiairesGlobal
             },
             success: req.query.success,
             error: req.query.error
@@ -2149,10 +2299,12 @@ router.get('/presence', async (req, res) => {
         res.render('admin/presence', {
             formations: [],
             signaturesMap: {},
+            historyMap: {},
             dateFilter: new Date().toISOString().split('T')[0],
             formationFilter: '',
             formationsList: [],
-            stats: { totalStagiaires: 0, totalArrivee: 0, totalDepart: 0, totalFormateurSigned: 0, totalFormations: 0 },
+            historyMap: {},
+            stats: { totalStagiaires: 0, totalSignatures: 0, totalFormateurSigned: 0, totalFormations: 0 },
             error: 'Erreur lors du chargement'
         });
     }
@@ -2402,35 +2554,44 @@ router.get('/auto-positionnements', async (req, res) => {
     try {
         const query = `
             SELECT
-                ap.*,
+                i.id as inscription_id,
+                ap.id, ap.statut, ap.besoin_amenagement, ap.detail_amenagement,
+                ap.completed_at, ap.created_at, ap.contexte_usage, ap.attentes,
                 json_build_object('nom', u.nom, 'prenom', u.prenom, 'email', u.email) as stagiaire,
-                json_build_object('nom', f.nom, 'type', f.type) as formation
-            FROM auto_positionnement_stagiaires ap
-            INNER JOIN users u ON ap.stagiaire_id = u.id
-            INNER JOIN inscriptions i ON ap.inscription_id = i.id
+                json_build_object('nom', f.nom, 'type', f.type) as formation,
+                row_to_json(fmt.*) as formateur
+            FROM inscriptions i
+            INNER JOIN users u ON i.stagiaire_id = u.id
             INNER JOIN formations f ON i.formation_id = f.id
-            ORDER BY ap.created_at DESC
+            LEFT JOIN users fmt ON i.formateur_id = fmt.id
+            LEFT JOIN auto_positionnement_stagiaires ap ON ap.inscription_id = i.id
+            WHERE i.statut IN ('en_cours', 'terminee')
+            ORDER BY CASE WHEN ap.id IS NULL THEN 0 ELSE 1 END ASC, COALESCE(ap.created_at, i.created_at) DESC
         `;
 
         const result = await pool.query(query);
         const positionnements = result.rows || [];
 
-        // Pour chaque positionnement, charger les competences
+        // Pour chaque positionnement existant, charger les competences
         for (let p of positionnements) {
-            const compResult = await pool.query(
-                'SELECT * FROM auto_positionnement_competences WHERE auto_positionnement_id = $1 ORDER BY ordre ASC',
-                [p.id]
-            );
-            p.competences = compResult.rows;
+            if (p.id) {
+                const compResult = await pool.query(
+                    'SELECT * FROM auto_positionnement_competences WHERE auto_positionnement_id = $1 ORDER BY ordre ASC',
+                    [p.id]
+                );
+                p.competences = compResult.rows;
+            } else {
+                p.competences = [];
+            }
         }
 
         // KPIs
-        const totalInscriptions = await pool.query('SELECT COUNT(*) FROM inscriptions WHERE statut IN (\'en_cours\', \'terminee\')');
-        const totalAP = positionnements.length;
+        const totalInscriptions = positionnements.length;
         const totalComplete = positionnements.filter(p => p.statut === 'complet').length;
         const totalBrouillon = positionnements.filter(p => p.statut === 'brouillon').length;
-        const tauxCompletion = parseInt(totalInscriptions.rows[0].count) > 0
-            ? Math.round((totalComplete / parseInt(totalInscriptions.rows[0].count)) * 100) : 0;
+        const totalEnAttente = positionnements.filter(p => !p.id).length;
+        const tauxCompletion = totalInscriptions > 0
+            ? Math.round((totalComplete / totalInscriptions) * 100) : 0;
 
         // Niveaux moyens par formation
         const niveauxMap = { debutant: 1, intermediaire: 2, avance: 3, expert: 4 };
@@ -2451,9 +2612,10 @@ router.get('/auto-positionnements', async (req, res) => {
         // Amenagements demandes
         const amenagements = positionnements.filter(p => p.besoin_amenagement);
 
+        const totalAP = totalComplete + totalBrouillon;
         const kpis = {
-            totalInscriptions: parseInt(totalInscriptions.rows[0].count),
-            totalAP, totalComplete, totalBrouillon, tauxCompletion,
+            totalInscriptions,
+            totalAP, totalComplete, totalBrouillon, totalEnAttente, tauxCompletion,
             formationStats, amenagements
         };
 
@@ -2470,6 +2632,59 @@ router.get('/auto-positionnements', async (req, res) => {
             kpis: { totalInscriptions: 0, totalAP: 0, totalComplete: 0, totalBrouillon: 0, tauxCompletion: 0, formationStats: [], amenagements: [] },
             error: 'Erreur lors du chargement'
         });
+    }
+});
+
+/**
+ * GET /admin/auto-positionnements/export-csv
+ * Export CSV de tous les auto-positionnements (y compris "en attente")
+ */
+router.get('/auto-positionnements/export-csv', async (req, res) => {
+    try {
+        const query = `
+            SELECT
+                u.prenom || ' ' || u.nom as stagiaire,
+                u.email as email_stagiaire,
+                f.nom as formation,
+                fmt.prenom || ' ' || fmt.nom as formateur,
+                COALESCE(ap.statut, 'en_attente') as statut,
+                ap.besoin_amenagement,
+                ap.detail_amenagement,
+                ap.completed_at,
+                ap.created_at
+            FROM inscriptions i
+            INNER JOIN users u ON i.stagiaire_id = u.id
+            INNER JOIN formations f ON i.formation_id = f.id
+            LEFT JOIN users fmt ON i.formateur_id = fmt.id
+            LEFT JOIN auto_positionnement_stagiaires ap ON ap.inscription_id = i.id
+            WHERE i.statut IN ('en_cours', 'terminee')
+            ORDER BY COALESCE(ap.created_at, i.created_at) DESC
+        `;
+        const result = await pool.query(query);
+
+        const header = ['Stagiaire', 'Email', 'Formation', 'Formateur', 'Statut', 'Besoin aménagement', 'Détail aménagement', 'Date validation', 'Date création'];
+        const rows = result.rows.map(r => [
+            r.stagiaire,
+            r.email_stagiaire,
+            r.formation,
+            r.formateur || '-',
+            r.statut === 'complet' ? 'Validé' : r.statut === 'brouillon' ? 'Brouillon' : 'En attente du stagiaire',
+            r.besoin_amenagement ? 'Oui' : 'Non',
+            r.detail_amenagement || '',
+            r.completed_at ? new Date(r.completed_at).toLocaleDateString('fr-FR') : '',
+            r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR') : ''
+        ]);
+
+        const csv = [header, ...rows]
+            .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+            .join('\n');
+
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="auto-positionnements-${new Date().toISOString().split('T')[0]}.csv"`);
+        res.send('\uFEFF' + csv); // BOM pour Excel
+    } catch (error) {
+        console.error('Erreur export CSV auto-positionnements:', error);
+        res.redirect('/admin/auto-positionnements?error=Erreur lors de l\'export');
     }
 });
 
@@ -2589,6 +2804,626 @@ router.get('/positionnements', async (req, res) => {
             positionnements: [],
             error: 'Erreur lors du chargement'
         });
+    }
+});
+
+// ============================================================
+// NC#8 — PARTENAIRES HANDICAP
+// ============================================================
+
+router.get('/partenaires-handicap', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const partenaires = await pool.query('SELECT * FROM partenaires_handicap ORDER BY nom ASC');
+        const veilles = await pool.query('SELECT * FROM veille_handicap ORDER BY date_veille DESC');
+        res.render('admin/partenaires-handicap', {
+            partenaires: partenaires.rows,
+            veilles: veilles.rows,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur partenaires handicap:', error);
+        res.render('admin/partenaires-handicap', { partenaires: [], veilles: [], error: 'Erreur serveur' });
+    }
+});
+
+router.post('/partenaires-handicap', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { nom, contact_nom, contact_email, contact_telephone, specialite, notes } = req.body;
+        await pool.query(
+            'INSERT INTO partenaires_handicap (nom, contact_nom, contact_email, contact_telephone, specialite, notes) VALUES ($1,$2,$3,$4,$5,$6)',
+            [nom, contact_nom, contact_email, contact_telephone, specialite, notes]
+        );
+        res.redirect('/admin/partenaires-handicap?success=Partenaire ajouté');
+    } catch (error) {
+        res.redirect('/admin/partenaires-handicap?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/partenaires-handicap/:id/edit', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { nom, contact_nom, contact_email, contact_telephone, specialite, notes, actif } = req.body;
+        await pool.query(
+            'UPDATE partenaires_handicap SET nom=$1, contact_nom=$2, contact_email=$3, contact_telephone=$4, specialite=$5, notes=$6, actif=$7, updated_at=NOW() WHERE id=$8',
+            [nom, contact_nom, contact_email, contact_telephone, specialite, notes, actif === 'true', req.params.id]
+        );
+        res.redirect('/admin/partenaires-handicap?success=Partenaire modifié');
+    } catch (error) {
+        res.redirect('/admin/partenaires-handicap?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/partenaires-handicap/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM partenaires_handicap WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/partenaires-handicap?success=Partenaire supprimé');
+    } catch (error) {
+        res.redirect('/admin/partenaires-handicap?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/veille-handicap', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { date_veille, type_veille, source, description, actions_engagees } = req.body;
+        await pool.query(
+            'INSERT INTO veille_handicap (date_veille, type_veille, source, description, actions_engagees) VALUES ($1,$2,$3,$4,$5)',
+            [date_veille, type_veille, source, description, actions_engagees]
+        );
+        res.redirect('/admin/partenaires-handicap?success=Entrée de veille ajoutée');
+    } catch (error) {
+        res.redirect('/admin/partenaires-handicap?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/veille-handicap/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM veille_handicap WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/partenaires-handicap?success=Entrée supprimée');
+    } catch (error) {
+        res.redirect('/admin/partenaires-handicap?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// NC#9 — SOUS-TRAITANTS
+// ============================================================
+
+router.get('/sous-traitants', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const sousTrResult = await pool.query('SELECT * FROM sous_traitants ORDER BY nom ASC');
+        const sousTraitants = sousTrResult.rows;
+        for (const st of sousTraitants) {
+            const verifs = await pool.query(
+                'SELECT * FROM sous_traitants_verifications WHERE sous_traitant_id=$1 ORDER BY date_verification DESC',
+                [st.id]
+            );
+            st.verifications = verifs.rows;
+        }
+        res.render('admin/sous-traitants', {
+            sousTraitants,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur sous-traitants:', error);
+        res.render('admin/sous-traitants', { sousTraitants: [], error: 'Erreur serveur' });
+    }
+});
+
+router.post('/sous-traitants', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { nom, type, contact_nom, contact_email, contact_telephone, siret, qualiopi_certifie, date_contrat, date_expiration, notes } = req.body;
+        await pool.query(
+            'INSERT INTO sous_traitants (nom, type, contact_nom, contact_email, contact_telephone, siret, qualiopi_certifie, date_contrat, date_expiration, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+            [nom, type, contact_nom, contact_email, contact_telephone, siret, qualiopi_certifie === 'true', date_contrat || null, date_expiration || null, notes]
+        );
+        res.redirect('/admin/sous-traitants?success=Sous-traitant ajouté');
+    } catch (error) {
+        res.redirect('/admin/sous-traitants?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/sous-traitants/:id/edit', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { nom, type, contact_nom, contact_email, contact_telephone, siret, qualiopi_certifie, date_contrat, date_expiration, notes, actif } = req.body;
+        await pool.query(
+            'UPDATE sous_traitants SET nom=$1, type=$2, contact_nom=$3, contact_email=$4, contact_telephone=$5, siret=$6, qualiopi_certifie=$7, date_contrat=$8, date_expiration=$9, notes=$10, actif=$11 WHERE id=$12',
+            [nom, type, contact_nom, contact_email, contact_telephone, siret, qualiopi_certifie === 'true', date_contrat || null, date_expiration || null, notes, actif === 'true', req.params.id]
+        );
+        res.redirect('/admin/sous-traitants?success=Sous-traitant modifié');
+    } catch (error) {
+        res.redirect('/admin/sous-traitants?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/sous-traitants/:id/verification', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { date_verification, type_verification, resultat, observations } = req.body;
+        await pool.query(
+            'INSERT INTO sous_traitants_verifications (sous_traitant_id, date_verification, type_verification, resultat, observations) VALUES ($1,$2,$3,$4,$5)',
+            [req.params.id, date_verification, type_verification, resultat, observations]
+        );
+        await pool.query('UPDATE sous_traitants SET conformite_verifiee=true, date_verification=$1 WHERE id=$2', [date_verification, req.params.id]);
+        res.redirect('/admin/sous-traitants?success=Vérification ajoutée');
+    } catch (error) {
+        res.redirect('/admin/sous-traitants?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/sous-traitants/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('UPDATE sous_traitants SET actif=false WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/sous-traitants?success=Sous-traitant archivé');
+    } catch (error) {
+        res.redirect('/admin/sous-traitants?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// NC#11 — PLAN D'AMÉLIORATION CONTINUE
+// ============================================================
+
+router.get('/plan-amelioration', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const actions = await pool.query('SELECT * FROM plan_amelioration ORDER BY priorite DESC, date_cible ASC NULLS LAST');
+        const suivisResult = await pool.query('SELECT * FROM plan_amelioration_suivi ORDER BY date_suivi DESC');
+        const suivisMap = {};
+        suivisResult.rows.forEach(s => {
+            if (!suivisMap[s.action_id]) suivisMap[s.action_id] = [];
+            suivisMap[s.action_id].push(s);
+        });
+        const stats = {
+            ouvert: actions.rows.filter(a => a.statut === 'ouvert').length,
+            en_cours: actions.rows.filter(a => a.statut === 'en_cours').length,
+            resolu: actions.rows.filter(a => a.statut === 'resolu').length,
+            en_retard: actions.rows.filter(a => a.date_cible && new Date(a.date_cible) < new Date() && a.statut !== 'resolu').length
+        };
+        res.render('admin/plan-amelioration', {
+            actions: actions.rows,
+            suivisMap,
+            stats,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur plan amélioration:', error);
+        res.render('admin/plan-amelioration', { actions: [], suivisMap: {}, stats: {}, error: 'Erreur serveur' });
+    }
+});
+
+router.post('/plan-amelioration', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { titre, description, type, source, indicateur_qualiopi, priorite, statut, responsable, date_cible } = req.body;
+        await pool.query(
+            'INSERT INTO plan_amelioration (titre, description, type, source, indicateur_qualiopi, priorite, statut, responsable, date_cible) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+            [titre, description, type || 'interne', source, indicateur_qualiopi, priorite, statut || 'ouvert', responsable, date_cible || null]
+        );
+        res.redirect('/admin/plan-amelioration?success=Action ajoutée');
+    } catch (error) {
+        res.redirect('/admin/plan-amelioration?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/plan-amelioration/:id/edit', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { titre, description, type, source, indicateur_qualiopi, priorite, responsable, date_cible, efficacite_note } = req.body;
+        await pool.query(
+            'UPDATE plan_amelioration SET titre=$1, description=$2, type=$3, source=$4, indicateur_qualiopi=$5, priorite=$6, responsable=$7, date_cible=$8, efficacite_note=$9, updated_at=NOW() WHERE id=$10',
+            [titre, description, type || 'interne', source, indicateur_qualiopi, priorite, responsable, date_cible || null, efficacite_note, req.params.id]
+        );
+        res.redirect('/admin/plan-amelioration?success=Action modifiée');
+    } catch (error) {
+        res.redirect('/admin/plan-amelioration?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/plan-amelioration/:id/statut', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { nouveau_statut, commentaire } = req.body;
+        const current = await pool.query('SELECT statut FROM plan_amelioration WHERE id=$1', [req.params.id]);
+        const ancien_statut = current.rows[0]?.statut;
+        const date_realisation = nouveau_statut === 'resolu' ? new Date() : null;
+        await pool.query(
+            'UPDATE plan_amelioration SET statut=$1, date_realisation=COALESCE($2, date_realisation), efficacite_evaluee=CASE WHEN $1=\'resolu\' THEN true ELSE efficacite_evaluee END, updated_at=NOW() WHERE id=$3',
+            [nouveau_statut, date_realisation, req.params.id]
+        );
+        await pool.query(
+            'INSERT INTO plan_amelioration_suivi (action_id, commentaire, ancien_statut, nouveau_statut) VALUES ($1,$2,$3,$4)',
+            [req.params.id, commentaire, ancien_statut, nouveau_statut]
+        );
+        res.redirect('/admin/plan-amelioration?success=Statut mis à jour');
+    } catch (error) {
+        res.redirect('/admin/plan-amelioration?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/plan-amelioration/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM plan_amelioration WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/plan-amelioration?success=Action supprimée');
+    } catch (error) {
+        res.redirect('/admin/plan-amelioration?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// NC#12 — ANALYSES APPRÉCIATIONS & RÉCLAMATIONS
+// ============================================================
+
+router.get('/analyses-appreciations', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const analyses = await pool.query('SELECT * FROM analyses_periodiques ORDER BY date_analyse DESC');
+        // Stats en temps réel
+        const satStagResult = await pool.query(`
+            SELECT
+                COUNT(*) as nb_total,
+                ROUND(AVG(note_contenu_formation),2) as moy_contenu,
+                ROUND(AVG(note_qualite_formateur),2) as moy_formateur,
+                ROUND(AVG(note_support_pedagogique),2) as moy_support,
+                ROUND(AVG(note_organisation),2) as moy_organisation,
+                ROUND(AVG(note_recommandation),2) as moy_recommandation,
+                ROUND(AVG((note_contenu_formation+note_qualite_formateur+note_support_pedagogique+note_organisation+note_recommandation)::decimal/5),2) as moy_globale
+            FROM satisfaction_stagiaires
+        `);
+        const satFormResult = await pool.query(`
+            SELECT COUNT(*) as nb_total FROM satisfaction_formateurs
+        `).catch(() => ({ rows: [{ nb_total: 0 }] }));
+        const ticketsResult = await pool.query(`
+            SELECT COUNT(*) as total, COUNT(CASE WHEN statut='resolu' THEN 1 END) as resolus FROM tickets
+        `).catch(() => ({ rows: [{ total: 0, resolus: 0 }] }));
+        const verbatimsResult = await pool.query(`
+            SELECT ss.commentaire_global, ss.created_at, u.prenom, u.nom
+            FROM satisfaction_stagiaires ss
+            JOIN users u ON ss.stagiaire_id = u.id
+            WHERE ss.commentaire_global IS NOT NULL AND ss.commentaire_global != ''
+            ORDER BY ss.created_at DESC LIMIT 5
+        `);
+        res.render('admin/analyses-appreciations', {
+            analyses: analyses.rows,
+            statsStagiaires: satStagResult.rows[0],
+            statsFormateurs: satFormResult.rows[0],
+            statsTickets: ticketsResult.rows[0],
+            verbatims: verbatimsResult.rows,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur analyses appréciations:', error);
+        res.render('admin/analyses-appreciations', { analyses: [], statsStagiaires: {}, statsFormateurs: {}, statsTickets: {}, verbatims: [], error: 'Erreur serveur' });
+    }
+});
+
+router.post('/analyses-appreciations', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { periode, date_analyse, nb_stagiaires_interroges, nb_reponses_stagiaires, note_moyenne_stagiaires,
+                nb_formateurs_interroges, nb_reponses_formateurs, note_moyenne_formateurs,
+                nb_reclamations, nb_reclamations_resolues, points_forts, axes_amelioration, actions_engagees } = req.body;
+        await pool.query(
+            `INSERT INTO analyses_periodiques (periode, date_analyse, nb_stagiaires_interroges, nb_reponses_stagiaires,
+             note_moyenne_stagiaires, nb_formateurs_interroges, nb_reponses_formateurs, note_moyenne_formateurs,
+             nb_reclamations, nb_reclamations_resolues, points_forts, axes_amelioration, actions_engagees)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            [periode, date_analyse, nb_stagiaires_interroges, nb_reponses_stagiaires, note_moyenne_stagiaires || null,
+             nb_formateurs_interroges, nb_reponses_formateurs, note_moyenne_formateurs || null,
+             nb_reclamations, nb_reclamations_resolues, points_forts, axes_amelioration, actions_engagees]
+        );
+        res.redirect('/admin/analyses-appreciations?success=Analyse enregistrée');
+    } catch (error) {
+        res.redirect('/admin/analyses-appreciations?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/analyses-appreciations/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM analyses_periodiques WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/analyses-appreciations?success=Analyse supprimée');
+    } catch (error) {
+        res.redirect('/admin/analyses-appreciations?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// NC#10 — SATISFACTION PRESCRIPTEURS (ex-financeurs)
+// ============================================================
+
+router.get('/satisfaction-prescripteurs', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT sp.*, i.id as insc_id, f.nom as formation_nom, u.prenom as stag_prenom, u.nom as stag_nom
+            FROM satisfaction_prescripteurs sp
+            JOIN inscriptions i ON sp.inscription_id = i.id
+            JOIN formations f ON i.formation_id = f.id
+            JOIN users u ON i.stagiaire_id = u.id
+            ORDER BY sp.created_at DESC
+        `);
+        const inscriptions = await pool.query(`
+            SELECT i.id, f.nom as formation_nom, u.prenom as stag_prenom, u.nom as stag_nom
+            FROM inscriptions i
+            JOIN formations f ON i.formation_id = f.id
+            JOIN users u ON i.stagiaire_id = u.id
+            WHERE i.statut IN ('en_cours','terminee')
+            ORDER BY f.nom, u.nom
+        `);
+        res.render('admin/satisfaction-prescripteurs', {
+            satisfactions: result.rows,
+            inscriptions: inscriptions.rows,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur satisfaction prescripteurs:', error);
+        res.render('admin/satisfaction-prescripteurs', { satisfactions: [], inscriptions: [], error: 'Erreur serveur' });
+    }
+});
+
+router.post('/satisfaction-prescripteurs', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { inscription_id, prescripteur_nom, prescripteur_email, note_organisation, commentaire_organisation,
+                note_contenu, commentaire_contenu, note_resultats, commentaire_resultats, recommandation, commentaire_global } = req.body;
+        await pool.query(
+            `INSERT INTO satisfaction_prescripteurs (inscription_id, prescripteur_nom, prescripteur_email, note_organisation,
+             commentaire_organisation, note_contenu, commentaire_contenu, note_resultats, commentaire_resultats,
+             recommandation, commentaire_global) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [inscription_id, prescripteur_nom, prescripteur_email, note_organisation, commentaire_organisation,
+             note_contenu, commentaire_contenu, note_resultats, commentaire_resultats,
+             recommandation === 'true', commentaire_global]
+        );
+        res.redirect('/admin/satisfaction-prescripteurs?success=Satisfaction enregistrée');
+    } catch (error) {
+        res.redirect('/admin/satisfaction-prescripteurs?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/satisfaction-prescripteurs/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM satisfaction_prescripteurs WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/satisfaction-prescripteurs?success=Supprimé');
+    } catch (error) {
+        res.redirect('/admin/satisfaction-prescripteurs?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// JOURNAL DE VEILLE (Ind. 23/24/25)
+// ============================================================
+
+router.get('/journal-veille', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { type } = req.query;
+        let query = 'SELECT * FROM journal_veille';
+        const params = [];
+        if (type) {
+            query += ' WHERE type_veille = $1';
+            params.push(type);
+        }
+        query += ' ORDER BY date_veille DESC';
+        const result = await pool.query(query, params);
+        res.render('admin/journal-veille', {
+            entrees: result.rows,
+            filtreType: type || '',
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur journal veille:', error);
+        res.render('admin/journal-veille', { entrees: [], filtreType: '', error: 'Erreur serveur' });
+    }
+});
+
+router.post('/journal-veille', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { date_veille, type_veille, source, titre, description, impact, actions_mises_en_oeuvre } = req.body;
+        await pool.query(
+            'INSERT INTO journal_veille (date_veille, type_veille, source, titre, description, impact, actions_mises_en_oeuvre) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+            [date_veille, type_veille, source, titre, description, impact, actions_mises_en_oeuvre]
+        );
+        res.redirect('/admin/journal-veille?success=Entrée ajoutée');
+    } catch (error) {
+        res.redirect('/admin/journal-veille?error=' + encodeURIComponent(error.message));
+    }
+});
+
+router.post('/journal-veille/:id/delete', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM journal_veille WHERE id=$1', [req.params.id]);
+        res.redirect('/admin/journal-veille?success=Entrée supprimée');
+    } catch (error) {
+        res.redirect('/admin/journal-veille?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// RÈGLEMENT INTÉRIEUR
+// ============================================================
+
+router.get('/reglement-interieur', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM reglement_interieur ORDER BY updated_at DESC LIMIT 1');
+        const reglement = result.rows[0] || null;
+        res.render('admin/reglement-interieur', {
+            reglement,
+            success: req.query.success,
+            error: req.query.error
+        });
+    } catch (error) {
+        console.error('Erreur règlement intérieur:', error);
+        res.render('admin/reglement-interieur', { reglement: null, error: 'Erreur serveur' });
+    }
+});
+
+router.post('/reglement-interieur', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+        const { contenu, version } = req.body;
+        const existing = await pool.query('SELECT id FROM reglement_interieur LIMIT 1');
+        if (existing.rows.length > 0) {
+            await pool.query(
+                'UPDATE reglement_interieur SET contenu=$1, version=$2, updated_at=NOW() WHERE id=$3',
+                [contenu, version, existing.rows[0].id]
+            );
+        } else {
+            await pool.query(
+                'INSERT INTO reglement_interieur (contenu, version) VALUES ($1,$2)',
+                [contenu, version]
+            );
+        }
+        res.redirect('/admin/reglement-interieur?success=Règlement mis à jour');
+    } catch (error) {
+        res.redirect('/admin/reglement-interieur?error=' + encodeURIComponent(error.message));
+    }
+});
+
+// ============================================================
+// FILEMANAGER - Admin
+// ============================================================
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const fmStorageAdmin = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const stagiaireId = req.params.stagiaireId;
+        if (!UUID_REGEX.test(stagiaireId)) return cb(new Error('Invalid stagiaire ID'));
+        const dir = path.join(__dirname, '../uploads/filemanager', stagiaireId);
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+    },
+    filename: function (req, file, cb) {
+        const ts = Date.now();
+        const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+        cb(null, ts + '_' + safe);
+    }
+});
+const fmUploadAdmin = multer({ storage: fmStorageAdmin, limits: { fileSize: 20 * 1024 * 1024 } });
+
+const UPLOADS_FM_BASE = path.join(__dirname, '../uploads/filemanager');
+
+function validateFmPath(filePath) {
+    const resolved = path.resolve(filePath);
+    return resolved.startsWith(path.resolve(UPLOADS_FM_BASE));
+}
+
+/**
+ * GET /admin/filemanager
+ */
+router.get('/filemanager', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT u.id, u.nom, u.prenom, u.email,
+                   COUNT(f.id)::int AS file_count
+            FROM users u
+            LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+            WHERE u.role = 'stagiaire'
+            GROUP BY u.id, u.nom, u.prenom, u.email
+            ORDER BY u.nom, u.prenom
+        `);
+        res.render('admin/filemanager', { stagiaires: result.rows, selectedStagiaire: null, files: [] });
+    } catch (error) {
+        console.error('Erreur filemanager admin:', error);
+        res.render('admin/filemanager', { stagiaires: [], selectedStagiaire: null, files: [], error: error.message });
+    }
+});
+
+/**
+ * DELETE /admin/filemanager/file/:fileId
+ * (déclaré avant /:stagiaireId pour éviter les conflits de routes)
+ */
+router.delete('/filemanager/file/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX.test(fileId)) return res.status(400).json({ error: 'ID invalide' });
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).json({ error: 'Fichier introuvable' });
+        const file = result.rows[0];
+        const filePath = path.join(UPLOADS_FM_BASE, file.stagiaire_id, file.filename);
+        if (!validateFmPath(filePath)) return res.status(400).json({ error: 'Chemin invalide' });
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        await pool.query('DELETE FROM filemanager_files WHERE id = $1', [fileId]);
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Erreur suppression filemanager admin:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+/**
+ * GET /admin/filemanager/download/:fileId
+ * (déclaré avant /:stagiaireId pour éviter les conflits de routes)
+ */
+router.get('/filemanager/download/:fileId', async (req, res) => {
+    const { fileId } = req.params;
+    if (!UUID_REGEX.test(fileId)) return res.status(400).send('ID invalide');
+    try {
+        const result = await pool.query('SELECT * FROM filemanager_files WHERE id = $1', [fileId]);
+        if (!result.rows[0]) return res.status(404).send('Fichier introuvable');
+        const file = result.rows[0];
+        const filePath = path.join(UPLOADS_FM_BASE, file.stagiaire_id, file.filename);
+        if (!validateFmPath(filePath)) return res.status(400).send('Chemin invalide');
+        if (!fs.existsSync(filePath)) return res.status(404).send('Fichier non trouvé sur le disque');
+        res.download(filePath, file.original_name);
+    } catch (error) {
+        console.error('Erreur téléchargement filemanager admin:', error);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+/**
+ * GET /admin/filemanager/:stagiaireId
+ */
+router.get('/filemanager/:stagiaireId', async (req, res) => {
+    const { stagiaireId } = req.params;
+    if (!UUID_REGEX.test(stagiaireId)) return res.redirect('/admin/filemanager');
+    try {
+        const [stagiaireRes, stagiairesRes, filesRes] = await Promise.all([
+            pool.query('SELECT id, nom, prenom, email FROM users WHERE id = $1 AND role = $2', [stagiaireId, 'stagiaire']),
+            pool.query(`
+                SELECT u.id, u.nom, u.prenom, u.email,
+                       COUNT(f.id)::int AS file_count
+                FROM users u
+                LEFT JOIN filemanager_files f ON f.stagiaire_id = u.id
+                WHERE u.role = 'stagiaire'
+                GROUP BY u.id, u.nom, u.prenom, u.email
+                ORDER BY u.nom, u.prenom
+            `),
+            pool.query(`
+                SELECT fm.*, u.nom AS uploader_nom, u.prenom AS uploader_prenom
+                FROM filemanager_files fm
+                JOIN users u ON u.id = fm.uploader_id
+                WHERE fm.stagiaire_id = $1
+                ORDER BY fm.created_at DESC
+            `, [stagiaireId])
+        ]);
+        if (!stagiaireRes.rows[0]) return res.redirect('/admin/filemanager');
+        res.render('admin/filemanager', {
+            stagiaires: stagiairesRes.rows,
+            selectedStagiaire: stagiaireRes.rows[0],
+            files: filesRes.rows
+        });
+    } catch (error) {
+        console.error('Erreur filemanager admin stagiaire:', error);
+        res.redirect('/admin/filemanager');
+    }
+});
+
+/**
+ * POST /admin/filemanager/:stagiaireId/upload
+ */
+router.post('/filemanager/:stagiaireId/upload', fmUploadAdmin.single('fichier'), async (req, res) => {
+    const { stagiaireId } = req.params;
+    if (!UUID_REGEX.test(stagiaireId)) return res.redirect('/admin/filemanager');
+    try {
+        if (!req.file) return res.redirect('/admin/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&error=Aucun fichier');
+        const filePath = req.file.path;
+        if (!validateFmPath(filePath)) {
+            fs.unlinkSync(filePath);
+            return res.redirect('/admin/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&error=Chemin invalide');
+        }
+        await pool.query(`
+            INSERT INTO filemanager_files (stagiaire_id, uploader_id, uploader_role, filename, original_name, size_bytes, mime_type)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `, [stagiaireId, req.session.user.id, 'admin', req.file.filename, req.file.originalname, req.file.size, req.file.mimetype]);
+        res.redirect('/admin/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&success=Fichier envoyé');
+    } catch (error) {
+        console.error('Erreur upload filemanager admin:', error);
+        res.redirect('/admin/supports?tab=fichiers&stagiaire_id=' + stagiaireId + '&error=' + encodeURIComponent(error.message));
     }
 });
 

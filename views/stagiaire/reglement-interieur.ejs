@@ -1,0 +1,37 @@
+<%- include('../partials/header', { user }) %>
+
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <div class="mb-6">
+        <a href="/stagiaire/dashboard" class="text-blue-600 hover:underline text-sm flex items-center gap-1 mb-4">
+            <i class="bi bi-arrow-left"></i> Retour au tableau de bord
+        </a>
+        <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-2">
+            <i class="bi bi-file-text text-blue-600"></i> Règlement intérieur
+        </h1>
+        <% if (reglement) { %>
+        <p class="text-gray-500 mt-1">Version <%= reglement.version %> — Mise à jour le <%= new Date(reglement.updated_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) %></p>
+        <% } %>
+    </div>
+
+    <% if (error) { %>
+    <div class="bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 mb-4">
+        <i class="bi bi-exclamation-triangle-fill"></i> <%= error %>
+    </div>
+    <% } %>
+
+    <% if (!reglement) { %>
+    <div class="bg-white rounded-xl shadow p-10 text-center">
+        <i class="bi bi-file-earmark-x text-gray-300 text-6xl mb-4 block"></i>
+        <p class="text-gray-500 text-lg">Aucun règlement intérieur disponible pour le moment.</p>
+        <p class="text-gray-400 text-sm mt-2">Veuillez contacter votre formateur ou l'équipe Capdeveo.</p>
+    </div>
+    <% } else { %>
+    <div class="bg-white rounded-xl shadow p-8">
+        <div class="prose max-w-none">
+            <pre class="whitespace-pre-wrap font-sans text-gray-700 leading-relaxed text-base"><%= reglement.contenu %></pre>
+        </div>
+    </div>
+    <% } %>
+</div>
+
+<%- include('../partials/footer') %>

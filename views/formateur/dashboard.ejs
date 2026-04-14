@@ -347,6 +347,13 @@
                                 <% } else { %>
                                     <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-gray-50 text-gray-400 border border-gray-200">Positionnement</span>
                                 <% } %>
+                                <% if (qi.auto_positionnement === 'complet') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-green-50 text-green-700 border border-green-200" title="Test de positionnement stagiaire validé"><i class="bi bi-check-circle-fill"></i> Test stagiaire</span>
+                                <% } else if (qi.auto_positionnement === 'brouillon') { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200" title="Test de positionnement en brouillon"><i class="bi bi-pencil"></i> Test stagiaire</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-red-50 text-red-500 border border-red-200" title="En attente que le stagiaire remplisse le test de positionnement"><i class="bi bi-hourglass-split"></i> En attente stagiaire</span>
+                                <% } %>
                                 <% if (qi.entretien === 'signe') { %>
                                     <span class="px-2 py-1 text-[11px] font-semibold rounded-full bg-green-50 text-green-700 border border-green-200"><i class="bi bi-check-circle-fill"></i> Entretien</span>
                                 <% } else if (qi.entretien === 'brouillon') { %>
